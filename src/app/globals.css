@@ -1,26 +1,820 @@
 @import "tailwindcss";
 
+/* Propsights brand tokens, white theme. See docs/propsights-skill.md */
 :root {
+  /* Propsights brand tokens (from the Quarterly Insights booklet, documents/booklet.css). White main theme. */
   --background: #ffffff;
-  --foreground: #171717;
+  --white: #fcfbf9; /* warm off-white */
+  --card: #f7f6f3; /* soft panels, alternate sections */
+  --sand: #f7f6f3;
+  --paper: #eceae6; /* app canvas, booklet cover paper */
+  --stone: #e3ded6; /* evidence panels, strong fills */
+  --ink: #1b1f26; /* text, primary dark */
+  --ink-soft: #2b3139;
+  --body: #333a43; /* long body text */
+  --muted: #565e68; /* secondary text (5:1 on white) */
+  --gold: #ee9f3a; /* brand accent: the one main CTA, rules, highlights */
+  --gold-hover: #de8a22;
+  --gold-text: #8a4a06; /* gold text and links (AA on white) */
+  --peach: #fde7c8; /* soft gold tint */
+  --line: #e3dfd8; /* borders */
+  --rule: #c4beb3; /* strong dividers */
+  --success: #2f8a4c;
+  --success-text: #1f6b39;
+  --success-soft: #e2f3e7;
+  --warning: #b86e00;
+  --warning-soft: #fdf0d9;
+  --danger: #b42b29;
+  --danger-soft: #fbe7e6;
+  --radius: 0.375rem; /* Owner: slightly rounded (6px) on every button, card and field. */
+
+  /* Motion tokens (see knowladges/09-motion-and-premium-feel.md) */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1); /* entrances, hover, press release */
+  --ease-move: cubic-bezier(0.25, 1, 0.5, 1); /* slides, drawers */
+  --dur-press: 160ms;
+  --dur-ui: 200ms;
+  --dur-slide: 560ms;
 }
 
 @theme inline {
   --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-sand: var(--sand);
+  --color-white-warm: var(--white);
+  --color-card: var(--card);
+  --color-paper: var(--paper);
+  --color-stone: var(--stone);
+  --color-body: var(--body);
+  --color-rule: var(--rule);
+  --color-success-soft: var(--success-soft);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger-soft: var(--danger-soft);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-muted: var(--muted);
+  --color-gold: var(--gold);
+  --color-gold-hover: var(--gold-hover);
+  --color-gold-text: var(--gold-text);
+  --color-peach: var(--peach);
+  --color-line: var(--line);
+  --color-success: var(--success);
+  --color-success-text: var(--success-text);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --radius-brand: var(--radius);
+  --font-sans: var(--font-body);
+  --font-display: var(--font-heading);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  color-scheme: light;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
   background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  color: var(--ink);
+  font-family: var(--font-body), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  touch-action: manipulation;
+}
+
+/* In the base layer so utilities (font-sans, font-bold, tracking-*) can still override it. */
+@layer base {
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-heading), Georgia, serif;
+    font-weight: 600;
+    text-wrap: balance;
+    letter-spacing: -0.01em;
+  }
+}
+
+p {
+  text-wrap: pretty;
+}
+
+[id] {
+  scroll-margin-top: 6rem;
+}
+
+/* No dark browser outline: a mouse click shows nothing, keyboard focus shows the gold ring. */
+:focus:not(:focus-visible),
+[tabindex="-1"]:focus {
+  outline: none;
+}
+:focus-visible {
+  outline-color: var(--gold);
+}
+
+/* Native checkboxes and radios in brand gold, not browser black. */
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--gold-hover);
+}
+
+::selection {
+  background: var(--peach);
+  color: var(--ink);
+}
+
+/* Hero verbs: the single page-load moment */
+@keyframes verb-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.35em);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.verb {
+  display: inline-block;
+  animation: verb-in 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.verb:nth-child(2) {
+  animation-delay: 180ms;
+}
+.verb:nth-child(3) {
+  animation-delay: 360ms;
+}
+
+/* Skeleton shimmer */
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+.skeleton {
+  background: linear-gradient(90deg, #ebe8e3 25%, #f6f4f1 50%, #ebe8e3 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .verb,
+  .skeleton {
+    animation: none;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+/* Integrations marquee */
+.marquee {
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+}
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: marquee-scroll 22s linear infinite;
+}
+.marquee:hover .marquee-track,
+.marquee:focus-within .marquee-track {
+  animation-play-state: paused;
+}
+.marquee-group {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-around;
+  gap: 72px;
+  min-width: 100vw;
+  padding-inline: 36px;
+}
+@keyframes marquee-scroll {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .marquee {
+    mask-image: none;
+  }
+  .marquee-track {
+    animation: none;
+    width: auto;
+  }
+  .marquee-group {
+    min-width: 0;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 32px 48px;
+  }
+  .marquee-group[aria-hidden="true"] {
+    display: none;
+  }
+}
+
+/* Hide scroll bars on every page (scrolling with wheel, touch and keyboard still works). */
+* {
+  scrollbar-width: none;
+}
+*::-webkit-scrollbar {
+  display: none;
+}
+
+/* ───────────── Motion system ─────────────
+   Built with the design-motion-principles + ui-animation skills.
+   Only transform / opacity / filter move. Every rule has a reduced-motion path below. */
+@layer components {
+  /* Buttons everywhere: instant press, smooth release, soft depth. */
+  .ps-btn {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      background-color var(--dur-ui) ease,
+      color var(--dur-ui) ease,
+      border-color var(--dur-ui) ease,
+      box-shadow 240ms var(--ease-out),
+      transform var(--dur-press) var(--ease-out);
+  }
+  .ps-btn:active:not(:disabled) {
+    transform: scale(0.97);
+    transition-duration: var(--dur-ui), var(--dur-ui), var(--dur-ui), 240ms, 0ms;
+  }
+  .ps-btn .ps-arrow {
+    transition: transform var(--dur-ui) var(--ease-out);
+  }
+  /* Flat buttons (owner: no shadows, no dark outlines). Feedback = colour change + a small press. */
+  @media (hover: hover) and (pointer: fine) {
+    .ps-btn:hover .ps-arrow {
+      transform: translateX(3px);
+    }
+    .ps-btn:hover .ps-arrow-back {
+      transform: translateX(-3px);
+    }
+  }
+
+
+  /* Cards the user taps (choices, chips): a gentler press. */
+  .ps-press {
+    touch-action: manipulation;
+    transition:
+      border-color var(--dur-ui) ease,
+      background-color var(--dur-ui) ease,
+      box-shadow var(--dur-ui) ease,
+      transform var(--dur-press) var(--ease-out);
+  }
+  .ps-press:active:not(:disabled) {
+    transform: scale(0.985);
+    transition-duration: var(--dur-ui), var(--dur-ui), var(--dur-ui), 0ms;
+  }
+
+  /* Welcome slides: stacked in one grid cell, swiped sideways. */
+  .ps-stage {
+    display: grid;
+    touch-action: pan-y;
+  }
+  .ps-track {
+    display: grid;
+    will-change: auto;
+  }
+  .ps-track.is-settling {
+    transition: transform 420ms var(--ease-move);
+  }
+  .ps-slide {
+    grid-area: 1 / 1;
+    transition:
+      opacity 420ms var(--ease-out),
+      transform var(--dur-slide) var(--ease-out),
+      filter 420ms var(--ease-out);
+  }
+  .ps-slide[data-state="before"],
+  .ps-slide[data-state="after"] {
+    opacity: 0;
+    filter: blur(4px);
+    pointer-events: none;
+    /* Leaving is quicker and quieter than arriving. */
+    transition-duration: 260ms, 320ms, 260ms;
+  }
+  .ps-slide[data-state="before"] {
+    transform: translate3d(-40px, 0, 0);
+  }
+  .ps-slide[data-state="after"] {
+    transform: translate3d(64px, 0, 0);
+  }
+  /* Layered parallax: each part of the incoming slide arrives a beat later. */
+  .ps-rise {
+    transition:
+      transform 680ms var(--ease-out),
+      opacity 480ms var(--ease-out);
+    transition-delay: calc(var(--i, 0) * 45ms + 40ms);
+  }
+  .ps-slide[data-state="after"] .ps-rise {
+    transform: translate3d(calc(var(--i, 0) * 18px), 0, 0);
+    opacity: 0;
+    transition-delay: 0ms;
+  }
+  .ps-slide[data-state="before"] .ps-rise {
+    transform: translate3d(calc(var(--i, 0) * -10px), 0, 0);
+    opacity: 0;
+    transition-delay: 0ms;
+  }
+  .ps-stage[data-instant="true"] .ps-slide,
+  .ps-stage[data-instant="true"] .ps-rise {
+    transition-duration: 0ms;
+    transition-delay: 0ms;
+  }
+
+  /* Welcome progress: segments that fill. */
+  .ps-seg-fill {
+    transform-origin: left center;
+    transition: transform var(--dur-slide) var(--ease-out), background-color var(--dur-ui) ease;
+  }
+
+  /* Wizard steps slide in from the side they came from. */
+  @keyframes ps-step-in {
+    from {
+      opacity: 0;
+      transform: translate3d(var(--step-from, 24px), 0, 0);
+      filter: blur(3px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+      filter: none;
+    }
+  }
+  .ps-step-in {
+    animation: ps-step-in 420ms var(--ease-out) both;
+  }
+
+  /* Dropdown lists grow out of their button. */
+  @keyframes ps-menu-down {
+    from {
+      opacity: 0;
+      transform: translateY(-6px) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes ps-menu-up {
+    from {
+      opacity: 0;
+      transform: translateY(6px) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  .ps-menu-down {
+    transform-origin: top;
+    animation: ps-menu-down 160ms var(--ease-out) both;
+  }
+  .ps-menu-up {
+    transform-origin: bottom;
+    animation: ps-menu-up 160ms var(--ease-out) both;
+  }
+
+  /* A passed step: the circle gives a small bounce and a orange glow ring that fades out. */
+  @keyframes ps-done-pop {
+    0% {
+      transform: scale(1);
+      box-shadow: 0 0 0 0 color-mix(in oklab, var(--gold) 45%, transparent);
+    }
+    40% {
+      transform: scale(1.18);
+    }
+    100% {
+      transform: scale(1);
+      box-shadow: 0 0 0 10px color-mix(in oklab, var(--gold) 0%, transparent);
+    }
+  }
+  .ps-done-pop {
+    animation: ps-done-pop 650ms var(--ease-out) 120ms both;
+  }
+  /* The tick draws in after the circle turns green. */
+  @keyframes ps-tick-in {
+    from {
+      opacity: 0;
+      transform: scale(0.3) rotate(-25deg);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  .ps-tick-in {
+    animation: ps-tick-in 380ms cubic-bezier(0.34, 1.56, 0.64, 1) 220ms both;
+  }
+
+  /* Step 8 AI analysis. The radar sweep turns only while the AI works (it is the progress signal),
+     then fades out. Items blur in with a stagger (--i). */
+  @keyframes ps-radar-sweep {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  .ps-radar-sweep {
+    animation: ps-radar-sweep 2.6s linear infinite;
+  }
+  @keyframes ps-ai-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+      filter: blur(4px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+      filter: none;
+    }
+  }
+  .ps-ai-in {
+    animation: ps-ai-in 520ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--i, 0) * 90ms) both;
+  }
+  /* Step 8, Google-AI-style working states (theme colours only, no Gemini blue/purple):
+     shimmering status text, shimmering lines before the answer, and a soft rotating glow behind the AI mark. */
+  @keyframes ps-shimmer {
+    from {
+      background-position: 100% 0;
+    }
+    to {
+      background-position: -100% 0;
+    }
+  }
+  .ps-shimmer-text {
+    background-image: linear-gradient(90deg, #1b1f26 0%, #1b1f26 35%, #c9731c 44%, #ee9f3a 50%, #f6c27a 56%, #1b1f26 65%, #1b1f26 100%);
+    background-size: 200% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: ps-shimmer 2.4s linear infinite;
+  }
+  .ps-shimmer-line {
+    background-image: linear-gradient(90deg, #f3ede3 0%, #f3ede3 30%, #f6c27a 45%, #fbe3c2 55%, #f3ede3 70%, #f3ede3 100%);
+    background-size: 200% 100%;
+    animation: ps-shimmer 1.6s linear infinite;
+  }
+  /* Step 8 payoff: "Your report is ready" (tick pops, ring and sparks burst, text rises),
+     then the analysis panel hands over to the report (out: fade, shrink, blur; in: glide up and sharpen). */
+  @keyframes ps-ready-fade {
+    from {
+      opacity: 0;
+    }
+  }
+  .ps-ready-fade {
+    animation: ps-ready-fade 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  @keyframes ps-ready-pop {
+    0% {
+      transform: scale(0.3);
+      opacity: 0;
+    }
+    60% {
+      transform: scale(1.08);
+      opacity: 1;
+    }
+    100% {
+      transform: scale(1);
+      opacity: 1;
+    }
+  }
+  .ps-ready-pop {
+    animation: ps-ready-pop 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.15s both;
+  }
+  @keyframes ps-ready-ring {
+    from {
+      transform: scale(0.7);
+      opacity: 0.7;
+    }
+    to {
+      transform: scale(2.6);
+      opacity: 0;
+    }
+  }
+  .ps-ready-ring {
+    animation: ps-ready-ring 1.2s cubic-bezier(0.22, 1, 0.36, 1) 0.3s both;
+  }
+  @keyframes ps-ready-spark {
+    from {
+      transform: rotate(var(--a)) translateY(-20px) scale(1);
+      opacity: 1;
+    }
+    to {
+      transform: rotate(var(--a)) translateY(-58px) scale(0.3);
+      opacity: 0;
+    }
+  }
+  .ps-ready-spark {
+    animation: ps-ready-spark 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.35s both;
+  }
+  @keyframes ps-ready-text {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+  .ps-ready-text {
+    animation: ps-ready-text 0.5s cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0.35s) both;
+  }
+  @keyframes ps-analysis-out {
+    to {
+      opacity: 0;
+      transform: scale(0.97);
+      filter: blur(4px);
+    }
+  }
+  .ps-analysis-out {
+    animation: ps-analysis-out 0.4s cubic-bezier(0.4, 0, 1, 1) forwards;
+  }
+  @keyframes ps-report-in {
+    from {
+      opacity: 0;
+      transform: translateY(14px) scale(0.985);
+      filter: blur(6px);
+    }
+  }
+  .ps-report-in {
+    animation: ps-report-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  /* Step 8 report charts: bars grow from the baseline, the rent line draws itself (staggered by --i). */
+  @keyframes ps-bar-grow {
+    from {
+      transform: scaleY(0);
+    }
+  }
+  .ps-bar-grow {
+    transform-box: fill-box;
+    transform-origin: bottom;
+    animation: ps-bar-grow 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: calc(0.5s + var(--i, 0) * 80ms);
+  }
+  @keyframes ps-bar-grow-x {
+    from {
+      transform: scaleX(0);
+    }
+  }
+  .ps-bar-grow-x {
+    transform-origin: left;
+    animation: ps-bar-grow-x 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: calc(0.7s + var(--i, 0) * 100ms);
+  }
+  @keyframes ps-line-draw {
+    from {
+      stroke-dashoffset: 1;
+    }
+  }
+  .ps-line-draw {
+    stroke-dasharray: 1;
+    animation: ps-line-draw 1.1s cubic-bezier(0.22, 1, 0.36, 1) 0.6s both;
+  }
+
+  /* The item being checked right now: a soft ring breathes around its icon. */
+  @keyframes ps-check-active {
+    0%,
+    100% {
+      box-shadow: 0 0 0 0 color-mix(in oklab, #ee9f3a 45%, transparent);
+    }
+    50% {
+      box-shadow: 0 0 0 5px color-mix(in oklab, #ee9f3a 0%, transparent);
+    }
+  }
+  .ps-check-active {
+    animation: ps-check-active 0.85s ease-out infinite;
+  }
+  @keyframes ps-ai-glow {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  .ps-ai-glow {
+    animation: ps-ai-glow 4s linear infinite;
+  }
+
+  /* The writing caret blinks only while the draft is being written. */
+  @keyframes ps-caret {
+    0%,
+    45% {
+      opacity: 1;
+    }
+    55%,
+    100% {
+      opacity: 0;
+    }
+  }
+  .ps-caret {
+    animation: ps-caret 900ms steps(1, end) infinite;
+  }
+  @keyframes ps-ai-pop {
+    from {
+      opacity: 0;
+      transform: scale(0.6);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  .ps-ai-pop {
+    animation: ps-ai-pop 380ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+
+  /* "More below" arrow: a gentle down-nudge that says "scroll". */
+  @keyframes ps-nudge {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(3px);
+    }
+  }
+  .ps-nudge {
+    animation: ps-nudge 1.4s ease-in-out infinite;
+  }
+
+  /* Step 5 send animation: calm and slow (about 4.2s of motion, then the finished scene holds).
+     Resting styles are the finished look, so reduced motion (animation: none) shows the end state.
+     Only transform and opacity move. */
+  :root {
+    --ease-smooth: cubic-bezier(0.65, 0, 0.35, 1);
+    --ease-soft-out: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  /* 1. The gold link draws from the property to the accountant. */
+  @keyframes ps-send-link {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+  .ps-send-link {
+    transform-origin: left center;
+    animation: ps-send-link 1000ms var(--ease-smooth) 250ms both;
+  }
+  /* 2. Papers drift along the link in a soft arc: the outer wrapper (as wide as the track) moves
+     across, the inner one lifts and drops, and the paper shrinks a little as it lands with the accountant. */
+  @keyframes ps-send-x {
+    0% {
+      opacity: 0;
+      transform: translateX(0);
+    }
+    12% {
+      opacity: 1;
+    }
+    80% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: translateX(100%) scale(0.7);
+    }
+  }
+  @keyframes ps-send-y {
+    0% {
+      transform: translateY(0);
+      animation-timing-function: cubic-bezier(0.33, 0, 0.5, 1);
+    }
+    45% {
+      transform: translateY(-16px);
+      animation-timing-function: cubic-bezier(0.5, 0, 0.67, 1);
+    }
+    100% {
+      transform: translateY(0);
+    }
+  }
+  .ps-send-x {
+    opacity: 0;
+    animation: ps-send-x 1500ms var(--ease-smooth) both;
+  }
+  .ps-send-y {
+    animation: ps-send-y 1500ms linear both;
+  }
+  /* The accountant lifts gently as the last paper lands, as if receiving it. */
+  @keyframes ps-send-lift {
+    0% {
+      transform: translateY(0);
+    }
+    40% {
+      transform: translateY(-8px);
+    }
+    100% {
+      transform: translateY(0);
+    }
+  }
+  .ps-send-figure {
+    animation: ps-send-lift 900ms var(--ease-smooth) 3150ms both;
+  }
+  @keyframes ps-send-pop {
+    from {
+      opacity: 0;
+      transform: scale(0.4);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+  .ps-send-tick {
+    animation: ps-send-pop 600ms cubic-bezier(0.34, 1.56, 0.64, 1) 3550ms both;
+  }
+  /* "Connected · view only" rises in under the link. */
+  @keyframes ps-send-rise {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  .ps-send-pill {
+    animation: ps-send-rise 700ms var(--ease-soft-out) 3400ms both;
+  }
+  /* 4. The caption cross-fades from "Sharing…" to the payoff. */
+  @keyframes ps-send-fade-out {
+    from {
+      opacity: 1;
+      transform: none;
+    }
+    to {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
+  }
+  .ps-send-cap-a {
+    opacity: 0;
+    animation: ps-send-fade-out 500ms var(--ease-smooth) 3350ms both;
+  }
+  .ps-send-cap-b {
+    animation: ps-send-rise 700ms var(--ease-soft-out) 3650ms both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ps-btn,
+  .ps-press {
+    transition-property: background-color, color, border-color, box-shadow;
+  }
+  .ps-btn:active,
+  .ps-btn:hover,
+  .ps-press:active,
+  .ps-btn .ps-arrow {
+    transform: none !important;
+  }
+  .ps-slide,
+  .ps-rise {
+    transform: none !important;
+    filter: none !important;
+    transition: opacity 160ms linear !important;
+    transition-delay: 0ms !important;
+  }
+  .ps-track,
+  .ps-track.is-settling {
+    transform: none !important;
+    transition: none !important;
+  }
+  .ps-seg-fill {
+    transition: none;
+  }
+  .ps-step-in,
+  .ps-menu-down,
+  .ps-menu-up,
+  .ps-done-pop,
+  .ps-tick-in,
+  .ps-nudge,
+  .ps-radar-sweep,
+  .ps-shimmer-text,
+  .ps-shimmer-line,
+  .ps-ai-glow,
+  .ps-check-active,
+  .ps-bar-grow,
+  .ps-bar-grow-x,
+  .ps-line-draw,
+  .ps-ready-fade,
+  .ps-ready-pop,
+  .ps-ready-ring,
+  .ps-ready-spark,
+  .ps-ready-text,
+  .ps-analysis-out,
+  .ps-report-in,
+  .ps-caret,
+  .ps-ai-in,
+  .ps-ai-pop,
+  .ps-send-link,
+  .ps-send-figure,
+  .ps-send-tick,
+  .ps-send-pill,
+  .ps-send-cap-a,
+  .ps-send-cap-b {
+    animation: none;
+  }
+  .ps-send-x {
+    display: none;
+  }
 }
