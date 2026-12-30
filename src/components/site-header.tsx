@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Menu, X } from "lucide-react";
 import { Logo } from "./logo";
 import { nav } from "@/content/site";
@@ -34,14 +34,46 @@ export function SiteHeader() {
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
+  // The bar hides only while the home film is on screen (owner, 22 Dec 2026). Everywhere else it stays.
+  // Two sets of limits (hide late, show early) so it never flickers at the edge. On phones the film is
+  // shorter than the screen, so it must also have come up near the middle before the bar gives way.
+  const [hidden, setHidden] = useState(false);
+  const barRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const check = () => {
+      // The path check matters: the old page can still be in the document just after a link is followed.
+      const el = pathname === "/" ? document.querySelector(".ps-home [data-glide-center]")?.firstElementChild : null;
+      const film = el?.getBoundingClientRect();
+      if (!film?.height) return setHidden(false);
+      const vh = window.innerHeight;
+      const bar = barRef.current?.offsetHeight ?? 0;
+      const seen = (Math.min(film.bottom, vh) - Math.max(film.top, bar)) / Math.min(film.height, vh - bar);
+      const middle = (film.top + film.height / 2) / vh;
+      setHidden((was) => (was ? seen > 0.6 && middle < 0.75 : seen > 0.75 && middle < 0.7));
+    };
+    check();
+    window.addEventListener("scroll", check, { passive: true });
+    window.addEventListener("resize", check);
+    return () => {
+      window.removeEventListener("scroll", check);
+      window.removeEventListener("resize", check);
+    };
+  }, [pathname]);
+
   const isActive = (href: string) => pathname === href || pathname.startsWith(href + "/");
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-white/90 backdrop-blur-md">
-      <div className={cn(container, "flex h-16 items-center justify-between gap-6 lg:h-[72px]")}>
+    <header
+      className={cn(
+        "sticky top-0 z-40 border-b border-line bg-white/90 backdrop-blur-md transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] has-[:focus-visible]:translate-y-0 motion-reduce:transition-none",
+        hidden && !open && "-translate-y-full",
+      )}
+    >
+      <div ref={barRef} className={cn(container, "flex h-16 items-center justify-between gap-6 lg:h-[72px]")}>
         <Logo />
 
-        <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
+
+        <nav aria-label="Main" className="hidden items-center gap-2 lg:flex">
           {nav.map((item) => (
             <Link
               key={item.href}
@@ -52,9 +84,6 @@ export function SiteHeader() {
               {item.label}
             </Link>
           ))}
-        </nav>
-
-        <div className="hidden items-center gap-2 lg:flex">
           {home ? (
             <Link href={home} className={btnInk("sm")}>
               {app?.setupDone ? "Open dashboard" : "Continue setup"}
@@ -69,7 +98,7 @@ export function SiteHeader() {
               </Link>
             </>
           )}
-        </div>
+        </nav>
 
         <button
           type="button"

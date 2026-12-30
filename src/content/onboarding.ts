@@ -1,27 +1,19 @@
 import type { Country, Intention } from "@/lib/app-store";
 
-/** The same 9 steps as staging.propsights.io; owner moved Connect to 7 so area news and the AI report come last. Title = step list label = page heading. */
+/** Staging's steps, changed to 7 by the owner (22 Dec 2026): photos and documents are added on the property page,
+ * apps are connected on /integrations. The AI report is no longer a step:
+ * it opens full screen on the dashboard when setup is finished (owner, 19 Dec 2026). Title = step list label = page heading. */
 export const steps = [
   { n: 1, short: "Intention", cheer: "", title: "Set your intention", help: "", required: true },
-  { n: 2, short: "Goals", cheer: "", title: "What you're after", help: "Pick everything you'd like Propsights to do for you.", required: true },
+  { n: 2, short: "Goals", cheer: "", title: "What you're after", help: "Pick everything you'd like Propsights to do for you.", required: false },
   { n: 3, short: "Property", cheer: "", title: "Add your property", help: "Start with one property. You can add more later.", required: true },
   { n: 4, short: "Profile", cheer: "", title: "Build your profile", help: "Your name is shown to people you invite, like your accountant.", required: true },
   { n: 5, short: "Accountant", cheer: "", title: "Invite your accountant", help: "Everything in one place makes their work easier.", required: false },
-  { n: 6, short: "Details", cheer: "", title: "Add to your property", help: "Add what you already have.", required: false },
-  { n: 7, short: "Connect", cheer: "", title: "Connect your apps", help: "Pick the apps you already use. Records then arrive by themselves.", required: false },
-  { n: 8, short: "Area news", cheer: "", title: "Turn on area intelligence", help: "We watch your suburb and tell you what changes.", required: false },
-  { n: 9, short: "AI report", cheer: "", title: "See AI in action", help: "Propsights AI writes a report just for your property.", required: false },
+  { n: 6, short: "Found us", cheer: "", title: "How did you hear about us?", help: "Pick the one that fits best.", required: false },
+  { n: 7, short: "Area intelligence", cheer: "", title: "Turn on area intelligence", help: "We watch your suburb and tell you what changes.", required: false },
 ] as const;
 
 export const TOTAL_STEPS = steps.length;
-
-/** The 9 steps shown as two short parts (owner: show 5, then the other 4), so the form never looks long. */
-export const parts = [
-  { n: 1, title: "The basics", from: 1, to: 5 },
-  { n: 2, title: "The extras", from: 6, to: 9 },
-] as const;
-
-export const partOf = (n: number) => (n <= parts[0].to ? parts[0] : parts[1]);
 
 export const intentions: { id: Intention; title: string; text: string }[] = [
   { id: "owner-occupier", title: "Owner-occupier", text: "I live in the property I own." },
@@ -42,7 +34,10 @@ export const goals = [
   "Work with my agent or manager",
 ];
 
-export const heardFrom = ["Google search", "Social media", "A friend or family member", "My accountant", "My mortgage broker", "News or podcast", "Other"];
+/** These two open something more on step 6: the referral link popup, and a small text box. */
+export const heardFriend = "A friend or family member";
+export const heardOther = "Other";
+export const heardFrom = ["Google search", "Social media", heardFriend, "My accountant", "My mortgage broker", "News or podcast", heardOther];
 
 export const propertyTypes = ["House", "Apartment", "Townhouse", "Unit", "Villa", "Duplex", "Land", "Commercial"] as const;
 
@@ -120,7 +115,7 @@ export function sampleReport(suburb: string, country: Country) {
       { label: "Vacancy rate", value: "1.6%", change: "Tight market" },
       { label: "Days on market", value: "31", change: "6 days faster than last year" },
     ],
-    // Each insight belongs to one area-news topic (step 8), so the report only shows what the user asked to watch.
+    // Each insight belongs to one area-news topic (step 7), so the report only shows what the user asked to watch.
     insights: [
       {
         topic: "invest",

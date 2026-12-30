@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Logo } from "./logo";
-import { brand, nav, operator, pillars, referral } from "@/content/site";
+import { brand, operator, pages, pillars, referral } from "@/content/site";
 import { container } from "@/lib/ui";
 
 const fLink = "inline-block py-1.5 text-[15px] text-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold rounded-sm";
@@ -19,7 +19,7 @@ export function SiteFooter() {
           </a>
         </div>
         <FooterCol title="Product" links={[{ href: "/features", label: "All features" }, ...pillars.map((p) => ({ href: `/features#${p.id}`, label: p.verb }))]} />
-        <FooterCol title="Company" links={[nav[0], nav[2], nav[3], { href: "/security", label: "Security & privacy" }, { href: "/demo", label: "Book a demo" }]} />
+        <FooterCol title="Company" links={[pages.why, pages.how, pages.plans, { href: "/security", label: "Security & privacy" }, { href: "/demo", label: "Book a demo" }]} />
         <FooterCol
           title="Legal"
           links={[

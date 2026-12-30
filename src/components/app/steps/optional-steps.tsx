@@ -1,28 +1,23 @@
 "use client";
 
-import { useState } from "react";
-import { BarChart3, CalendarCheck, Check, Coins, FileText, House, ImageIcon, Link2, Lock, Receipt, Send, ShieldCheck, Trash2, TrendingUp, Trees, Upload, Users } from "lucide-react";
-import { BrandMark } from "@/components/app/brand-marks";
-import { Chip, Dropdown, Switch, TextField } from "@/components/app/controls";
+import { startTransition, useState } from "react";
+import { BarChart3, Calculator, CalendarCheck, Check, Coins, Ellipsis, FileText, House, Landmark, Link2, Lock, Newspaper, Receipt, Search, Send, Share2, ShieldCheck, TrendingUp, Trees, Users } from "lucide-react";
+import { ChoiceCard, Switch, TextField } from "@/components/app/controls";
 import { useWizard, WizardShell } from "@/components/app/wizard-shell";
-import { Spinner } from "@/components/forms/field";
 import { Illustration } from "@/components/illustration";
 import {
-  documentKinds,
   frequencies,
-  guessKind,
-  integrations,
+  heardFriend,
+  heardFrom,
+  heardOther,
   topics,
 } from "@/content/onboarding";
 import {
-  uid,
   update,
   type AppState,
-  type DocItem,
-  type PhotoItem,
 } from "@/lib/app-store";
-import { btnOutline, cn, focusRing, label as labelCls, panel } from "@/lib/ui";
-import { shrinkImage } from "./required-steps";
+import { cn, focusRing, label as labelCls, panel } from "@/lib/ui";
+import { ReferralDialog } from "./referral-dialog";
 
 /* ---------- 5. Invite your accountant ---------- */
 
@@ -209,183 +204,101 @@ function SendingInvite({ property, to }: { property: string; to: string }) {
   );
 }
 
-/* ---------- 6. Add to your property ---------- */
+/* ---------- 6. How did you hear about us? ---------- */
 
-// Owner: only photos and documents here, photos first. Safety checks, tasks and repairs live in the app.
-type Tab = "photos" | "documents";
+const heardIcons: Record<string, React.ReactNode> = {
+  "Google search": <Search aria-hidden="true" className="size-4" />,
+  "Social media": <Share2 aria-hidden="true" className="size-4" />,
+  [heardFriend]: <Users aria-hidden="true" className="size-4" />,
+  "My accountant": <Calculator aria-hidden="true" className="size-4" />,
+  "My mortgage broker": <Landmark aria-hidden="true" className="size-4" />,
+  "News or podcast": <Newspaper aria-hidden="true" className="size-4" />,
+  [heardOther]: <Ellipsis aria-hidden="true" className="size-4" />,
+};
 
-export function StepAddToProperty({ s }: { s: AppState }) {
+/**
+ * Its own step (owner, 22 Dec 2026), with the same big cards as step 1.
+ * Owner, 28 Dec 2026: a friend opens the referral link popup; Other opens a small text box under the cards.
+ */
+export function StepHeard({ s }: { s: AppState }) {
   const { next } = useWizard(6);
-  const [tab, setTab] = useState<Tab>("photos");
-  const [docs, setDocs] = useState<DocItem[]>(s.documents);
-  const [photos, setPhotos] = useState<PhotoItem[]>(s.photos);
-  const [loadingPhotos, setLoadingPhotos] = useState(false);
-
-  function onContinue() {
-    update({ documents: docs, photos });
-    next();
-  }
-
-  const tabs: { id: Tab; label: string; icon: React.ReactNode; count: number }[] = [
-    { id: "photos", label: "Photos", icon: <ImageIcon aria-hidden="true" className="size-4" />, count: photos.length },
-    { id: "documents", label: "Documents", icon: <FileText aria-hidden="true" className="size-4" />, count: docs.length },
-  ];
+  const [source, setSource] = useState(s.heardFrom);
+  const [other, setOther] = useState(s.heardOther);
+  const [asking, setAsking] = useState(false);
+  // One transition, so the popup stays up until the next step is ready and both change together.
+  // Next keeps this step mounted (hidden): left open, the popup would come back when the user presses Back.
+  const nextFromPopup = () =>
+    startTransition(() => {
+      setAsking(false);
+      next();
+    });
+  const [error, setError] = useState("");
 
   return (
-    <WizardShell n={6} onContinue={onContinue}>
-      <div role="tablist" aria-label="What to add" className="flex flex-wrap gap-1 rounded-[var(--radius)] border border-line bg-card p-1">
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            id={`tab-${t.id}`}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.id}
-            aria-controls={`panel-${t.id}`}
-            onClick={() => setTab(t.id)}
-            className={cn(
-              "ps-press flex shrink-0 items-center gap-2 rounded-[var(--radius)] px-3 py-2 text-sm font-semibold",
-              focusRing,
-              tab === t.id ? "bg-white text-ink ring-1 ring-line" : "text-muted hover:text-ink",
-            )}
-          >
-            {t.icon}
-            {t.label}
-            {t.count ? <span className="rounded-full bg-gold px-1.5 text-xs leading-5 text-white">{t.count}</span> : null}
-          </button>
+    <>
+    <WizardShell
+      n={6}
+      error={error}
+      onContinue={() => {
+        if (!source) return setError("Pick one, or press Add later.");
+        update({
+          heardFrom: source,
+          heardOther: source === heardOther ? other.trim() : "",
+          referral: source === heardFriend ? s.referral : "",
+        });
+        next();
+      }}
+    >
+      <div role="radiogroup" aria-label="How did you hear about us?" className="grid gap-3 sm:grid-cols-2">
+        {heardFrom.map((h, i) => (
+          <ChoiceCard
+            key={h}
+            role="radio"
+            checked={source === h}
+            onToggle={() => {
+              setSource(h);
+              setError("");
+              if (h === heardFriend) setAsking(true);
+            }}
+            title={h}
+            text={h === heardFriend && source === h && s.referral ? "Link added" : undefined}
+            icon={heardIcons[h]}
+            className={cn("h-full", i === heardFrom.length - 1 && heardFrom.length % 2 === 1 && "sm:col-span-2")}
+          />
         ))}
       </div>
-
-      <div id={`panel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`} className="mt-6">
-        {tab === "photos" ? (
-          <div className="space-y-4">
-            <DropZone
-              title="Upload photos"
-              fill={!photos.length}
-              text="JPG, PNG, WebP or HEIC (iPhone photos)."
-              accept="image/jpeg,image/png,image/webp,image/heic,.heic"
-              busy={loadingPhotos}
-              onFiles={async (files) => {
-                setLoadingPhotos(true);
-                const added = await Promise.all(files.map(async (f) => ({ id: uid(), name: f.name, src: await shrinkImage(f, 480) })));
-                setPhotos((l) => [...l, ...added]);
-                setLoadingPhotos(false);
-              }}
-            />
-            {photos.length ? (
-              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                {photos.map((p) => (
-                  <li key={p.id} className="group relative overflow-hidden rounded-[var(--radius)] border border-line bg-card">
-                    {p.src ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={p.src} alt={p.name} className="aspect-[4/3] w-full object-cover" />
-                    ) : (
-                      <div className="flex aspect-[4/3] items-center justify-center text-muted">
-                        <ImageIcon aria-hidden="true" className="size-8" />
-                      </div>
-                    )}
-                    <div className="flex items-center gap-2 px-3 py-2">
-                      <span className="min-w-0 flex-1 truncate text-xs text-muted">{p.name}</span>
-                      <RemoveButton label={`Remove ${p.name}`} onClick={() => setPhotos((l) => l.filter((x) => x.id !== p.id))} />
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </div>
-        ) : null}
-
-        {tab === "documents" ? (
-          <div className="space-y-4">
-            <DropZone
-              title="Upload documents"
-              fill={!docs.length}
-              text="Lease, insurance, rates notices, receipts. PDF, Word, JPG, PNG or HEIC."
-              accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.heic"
-              onFiles={(files) => setDocs((l) => [...l, ...files.map((f) => ({ id: uid(), name: f.name, size: f.size, kind: guessKind(f.name) }))])}
-            />
-            {docs.length ? (
-              <ul className="divide-y divide-line rounded-[var(--radius)] border border-line">
-                {docs.map((d) => (
-                  <li key={d.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                    <span className="flex size-9 shrink-0 items-center justify-center rounded-[var(--radius)] bg-gold text-white">
-                      <FileText aria-hidden="true" className="size-4" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[15px] font-semibold">{d.name}</span>
-                      <span className="text-xs text-muted">{Math.max(1, Math.round(d.size / 1024))} KB</span>
-                    </span>
-                    <div className="w-full sm:w-48">
-                      <Dropdown
-                        compact
-                        hideLabel
-                        label={`Document type for ${d.name}`}
-                        value={d.kind}
-                        options={documentKinds}
-                        onChange={(v) => setDocs((l) => l.map((x) => (x.id === d.id ? { ...x, kind: v || x.kind } : x)))}
-                      />
-                    </div>
-                    <RemoveButton label={`Remove ${d.name}`} onClick={() => setDocs((l) => l.filter((x) => x.id !== d.id))} />
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </div>
-        ) : null}
-      </div>
+      {source === heardOther ? (
+        <div className="ps-ai-in mt-3">
+          <TextField
+            label="Where did you find us?"
+            placeholder="e.g. A property expo"
+            value={other}
+            onChange={(e) => setOther(e.target.value)}
+            maxLength={80}
+            autoComplete="off"
+            // Ready to type right after picking Other, but not when they only come back to this step.
+            autoFocus={s.heardFrom !== heardOther}
+          />
+        </div>
+      ) : null}
     </WizardShell>
-  );
-}
-
-function RemoveButton({ label, onClick }: { label: string; onClick: () => void }) {
-  return (
-    <button type="button" aria-label={label} onClick={onClick} className={cn("flex size-9 shrink-0 items-center justify-center rounded-[var(--radius)] text-muted hover:bg-danger-soft hover:text-danger", focusRing)}>
-      <Trash2 aria-hidden="true" className="size-4" />
-    </button>
-  );
-}
-
-/** fill: with nothing uploaded yet, the drop area fills the free space on the screen (owner). */
-function DropZone({ title, text, accept, onFiles, busy, fill }: { title: string; text: string; accept: string; onFiles: (f: File[]) => void; busy?: boolean; fill?: boolean }) {
-  const [over, setOver] = useState(false);
-  return (
-    <label
-      onDragOver={(e) => {
-        e.preventDefault();
-        setOver(true);
-      }}
-      onDragLeave={() => setOver(false)}
-      onDrop={(e) => {
-        e.preventDefault();
-        setOver(false);
-        if (e.dataTransfer.files.length) onFiles(Array.from(e.dataTransfer.files));
-      }}
-      className={cn(
-        "flex cursor-pointer flex-col items-center justify-center gap-2 rounded-[var(--radius)] border-2 border-dashed px-6 py-8 text-center transition-colors focus-within:ring-2 focus-within:ring-gold",
-        fill && "min-h-[max(220px,calc(100dvh-348px))]",
-        over ? "border-rule bg-peach/40" : "border-rule bg-card hover:border-rule",
-      )}
-    >
-      {busy ? <Spinner /> : <Upload aria-hidden="true" className={cn("text-gold", fill ? "size-8" : "size-6")} />}
-      <span className="text-[15px] font-semibold">
-        {title} <span className="font-normal text-muted">or drag them here</span>
-      </span>
-      <span className="text-sm text-muted">{text}</span>
-      <input
-        type="file"
-        multiple
-        accept={accept}
-        className="sr-only"
-        onChange={(e) => {
-          if (e.target.files?.length) onFiles(Array.from(e.target.files));
-          e.target.value = "";
+    {asking ? (
+      <ReferralDialog
+        saved={s.referral}
+        onAdd={(referral) => update({ heardFrom: heardFriend, heardOther: "", referral })}
+        onNext={nextFromPopup}
+        onSkip={() => {
+          update({ heardFrom: heardFriend, heardOther: "", referral: "" });
+          nextFromPopup();
         }}
+        onClose={() => setAsking(false)}
       />
-    </label>
+    ) : null}
+    </>
   );
 }
 
-/* ---------- 8. Turn on area intelligence ---------- */
+/* ---------- 7. Turn on area intelligence ---------- */
 
 const topicIcons: Record<string, React.ReactNode> = {
   market: <TrendingUp aria-hidden="true" className="size-4" />,
@@ -401,7 +314,7 @@ const listText = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0,
 const titleCase = (t: string) => t.replace(/\b\w/g, (c) => c.toUpperCase());
 
 export function StepIntelligence({ s }: { s: AppState }) {
-  const { next } = useWizard(8);
+  const { next } = useWizard(7);
   // Only Monthly and Quarterly are offered (owner); an older Weekly choice becomes Monthly.
   const [intel, setIntel] = useState(() => ({
     ...s.intelligence,
@@ -412,7 +325,7 @@ export function StepIntelligence({ s }: { s: AppState }) {
 
   return (
     <WizardShell
-      n={8}
+      n={7}
       onContinue={() => {
         update({ intelligence: intel });
         next();
@@ -507,95 +420,3 @@ export function StepIntelligence({ s }: { s: AppState }) {
   );
 }
 
-/* ---------- 9. See AI in action: see ./ai-report.tsx ---------- */
-
-/* ---------- 7. Connect your apps ---------- */
-
-/*
- * Owner: keep this step simple so nobody is confused, and give every app its own Connect button.
- * One card per app: logo, name, what it does in a few words, Connect. No extras on this step.
- */
-const connectText: Record<string, string> = {
-  Email: "Files your receipts and invoices",
-  Accounting: "Syncs income and expenses with your books",
-  Calendar: "Adds renewals and tasks to your calendar",
-  Storage: "Keeps a copy of every document",
-};
-
-export function StepConnect({ s }: { s: AppState }) {
-  const { next } = useWizard(7);
-  const [connected, setConnected] = useState<string[]>(s.connected);
-  const [pending, setPending] = useState<string | null>(null);
-
-  // Apps that fit the goals picked in step 2 go first, with a small "For you" tag (a helpful default, not a push).
-  const wanted: Record<string, string[]> = {
-    "Collect and organise expenses": ["Gmail", "Xero"],
-    "Prepare accountant-ready reports": ["Xero", "QuickBooks"],
-    "Remind me about tasks and renewals": ["Google Calendar"],
-    "Keep documents in one place": ["Google Drive"],
-  };
-  const forYou = new Set(s.goals.flatMap((g) => wanted[g] ?? []));
-  const ordered = [...integrations].sort((a, b) => Number(forYou.has(b.id)) - Number(forYou.has(a.id)));
-
-  function connect(id: string) {
-    setPending(id);
-    setTimeout(() => {
-      setConnected((c) => [...c, id]);
-      setPending(null);
-    }, 900);
-  }
-
-  return (
-    <WizardShell
-      n={7}
-      onContinue={() => {
-        update({ connected });
-        next();
-      }}
-    >
-      {/* Owner: each app is its own long, full-width card (not square) with its own Connect button.
-          Connected cards get the peach fill, no orange border. */}
-      <ul className="grid gap-2.5">
-        {ordered.map((i) => {
-          const on = connected.includes(i.id);
-          return (
-            <li
-              key={i.id}
-              className={cn(
-                "flex items-center gap-3 rounded-[var(--radius)] border px-4 py-3 transition-colors",
-                on ? "border-transparent bg-peach" : "border-line bg-white",
-              )}
-            >
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-[var(--radius)] bg-white [&_svg]:size-6">
-                <BrandMark name={i.id} />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="flex items-center gap-1.5 text-[15px] text-ink">
-                  <span className="truncate">{i.id}</span>
-                  {forYou.has(i.id) && !on ? <Chip tone="gold">For you</Chip> : null}
-                </span>
-                <span className="block truncate text-sm text-muted">{on ? "Connected" : connectText[i.kind]}</span>
-              </span>
-              {on ? (
-                <button
-                  type="button"
-                  className={cn("flex shrink-0 items-center gap-1 text-sm text-muted underline-offset-4 hover:text-ink hover:underline", focusRing)}
-                  onClick={() => setConnected((c) => c.filter((x) => x !== i.id))}
-                >
-                  <Check aria-hidden="true" className="size-4 text-gold-text" strokeWidth={3} />
-                  Undo<span className="sr-only"> {i.id}</span>
-                </button>
-              ) : (
-                <button type="button" className={cn(btnOutline("sm"), "shrink-0")} disabled={pending !== null} onClick={() => connect(i.id)}>
-                  {pending === i.id ? <Spinner /> : null}
-                  {pending === i.id ? "Connecting…" : "Connect"}
-                  <span className="sr-only"> {i.id}</span>
-                </button>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-    </WizardShell>
-  );
-}

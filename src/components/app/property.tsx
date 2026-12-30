@@ -1,257 +1,247 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Building2, Check, FileText, ListTodo, ShieldCheck, Sparkles, Users, Wrench } from "lucide-react";
-import { Chip } from "@/components/app/controls";
+import { useParams, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { Building2, ChevronLeft, Pencil, Plus, Trash2 } from "lucide-react";
+import { tabFromSlug } from "@/lib/unlocks";
 import { Illustration, type IllustrationName } from "@/components/illustration";
-import { intentions, topics } from "@/content/onboarding";
-import { formatDate, formatMoney, type AppState } from "@/lib/app-store";
-import { btnInk, btnOutline, cn, panel } from "@/lib/ui";
-import { AppShell, PROPERTY_ID } from "./app-shell";
+import { intentions } from "@/content/onboarding";
+import { MAIN_PROPERTY, allProperties, formatMoney, getProperty, getState, ofProperty, removeProperty, saveProperty, uid, update, type AppState } from "@/lib/app-store";
+import { btnGold, btnInk, btnOutline, cn, focusRing, panel } from "@/lib/ui";
+import { AppShell } from "./app-shell";
 import { PageSkeleton } from "./skeletons";
+import { PropertyForm } from "./pages/property-form";
+import { PropertyTabs, TABS } from "./pages/property-tabs";
+import { tidy } from "./steps/report-personal";
 
+/** /properties/[id]: one property (the first is "main"; added ones have their own id). */
+/** /properties/[id] (Overview) and /properties/[id]/[section] (one section per page, like staging). */
 export function PropertyPage() {
+  const params = useParams<{ id: string; section?: string }>();
+  const id = params?.id ?? MAIN_PROPERTY;
+  const tab = tabFromSlug(params?.section);
+  const label = TABS.find((t) => t.id === tab)?.label;
   return (
-    <AppShell title="Property" skeleton={<PageSkeleton />}>
-      {(s) => (s.property ? <PropertyBody s={s} /> : <NoProperty />)}
+    <AppShell title={tab === "overview" || !label ? "Property" : label} skeleton={<PageSkeleton />}>
+      {(s) => {
+        const p = getProperty(s, id);
+        if (!p) return <NoProperty known={!!s.property} />;
+        return tab === "overview" ? <PropertyBody key={id} s={s} id={id} /> : <SectionPage key={id} s={s} id={id} tab={tab} label={label ?? ""} />;
+      }}
     </AppShell>
   );
 }
 
+/** A section on its own page: a slim header (section · property, back to the property) and the section itself. */
+function SectionPage({ s, id, tab, label }: { s: AppState; id: string; tab: string; label: string }) {
+  const p = getProperty(s, id)!;
+  useEffect(() => {
+    if (getState().activePropertyId !== id) update({ activePropertyId: id });
+  }, [id]);
+  return (
+    <div className="space-y-5">
+      {/* The header already names the section, so only the way back to the property sits here. */}
+      <Link href={`/properties/${id}`} className="inline-flex items-center gap-1 text-sm text-body underline-offset-4 hover:text-ink hover:underline">
+        <ChevronLeft aria-hidden="true" className="size-4" /> {tidy(p.street)}
+        <span className="sr-only">: back to the property ({label})</span>
+      </Link>
+      <PropertyTabs s={s} pid={id} tab={tab} />
+    </div>
+  );
+}
+
+/** /properties/new */
+export function AddPropertyPage() {
+  const router = useRouter();
+  return (
+    <AppShell title="Add a property" skeleton={<PageSkeleton />}>
+      {(s) => (
+        <section className={cn(panel, "mx-auto max-w-2xl p-6 sm:p-8")}>
+          <h2 className="text-2xl">Add a property</h2>
+          <p className="mt-1 text-[15px] text-body">Just the basics. You can add documents, repairs and checks once it&apos;s saved.</p>
+          <div className="mt-6">
+            <PropertyForm
+              submitLabel="Save property"
+              onCancel={() => router.back()}
+              onSave={(np) => {
+                const id = s.property ? uid() : MAIN_PROPERTY;
+                saveProperty(id, np);
+                update({ activePropertyId: id });
+                router.push(`/properties/${id}`);
+              }}
+            />
+          </div>
+        </section>
+      )}
+    </AppShell>
+  );
+}
+
+/** /properties: every property as a card, with Add property. */
 export function PropertiesPage() {
   return (
-    <AppShell title="Properties" skeleton={<PageSkeleton />}>
+    <AppShell title="All properties" skeleton={<PageSkeleton />}>
       {(s) => {
-        const p = s.property;
-        if (!p) return <NoProperty />;
+        const list = allProperties(s);
+        if (!list.length) return <NoProperty known={false} />;
         return (
-          <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            <li className={cn(panel, "overflow-hidden")}>
-              <div className="flex aspect-[16/10] items-center justify-center bg-card">
-                {s.photos[0]?.src ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={s.photos[0].src} alt={`Photo of ${p.street}`} className="size-full object-cover" />
-                ) : (
-                  <Building2 aria-hidden="true" className="size-10 text-rule" />
-                )}
-              </div>
-              <div className="p-5">
-                <h2 className="text-xl">{p.street}</h2>
-                <p className="text-[15px] text-muted">
-                  {p.suburb} {p.state} {p.postcode}
-                </p>
-                <p className="mt-2 text-[15px]">
-                  {p.type} · {formatMoney(p.value, p.country)} <span className="text-sm text-muted">(your estimate)</span>
-                </p>
-                <Link href={`/properties/${PROPERTY_ID}`} className={cn(btnInk("sm"), "mt-4")}>
-                  Open property <ArrowRight aria-hidden="true" className="ps-arrow size-4" />
-                </Link>
-              </div>
-            </li>
-          </ul>
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-[15px] text-body">
+                {list.length} {list.length === 1 ? "property" : "properties"} · {formatMoney(list.reduce((n, x) => n + (x.value ?? 0), 0), list[0].country)} in total
+              </p>
+              <Link href="/properties/new" className={btnGold("md")}>
+                <Plus aria-hidden="true" className="size-4" /> Add property
+              </Link>
+            </div>
+            <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {list.map((p) => {
+                const photo = ofProperty(s.photos, p.id).find((x) => x.src);
+                const open = ofProperty(s.tasks, p.id).filter((x) => !x.done).length + ofProperty(s.issues, p.id).length;
+                return (
+                  <li key={p.id} className={cn(panel, "overflow-hidden")}>
+                    <Link href={`/properties/${p.id}`} className={cn("block", focusRing)}>
+                      <div className="flex aspect-[16/10] items-center justify-center bg-card">
+                        {photo?.src ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={photo.src} alt={`Photo of ${p.street}`} className="size-full object-cover" />
+                        ) : (
+                          <Building2 aria-hidden="true" className="size-10 text-rule" />
+                        )}
+                      </div>
+                      <div className="p-5">
+                        <h2 className="truncate font-sans text-lg font-semibold tracking-normal">{tidy(p.street)}</h2>
+                        <p className="text-[15px] text-body">
+                          {tidy(p.suburb)} {p.state} {p.postcode}
+                        </p>
+                        <p className="mt-2 text-[15px] text-ink">
+                          {p.type} · {formatMoney(p.value, p.country)}
+                        </p>
+                        <p className="mt-1 text-sm text-body">{open ? `${open} open ${open === 1 ? "item" : "items"}` : "Nothing open"}</p>
+                      </div>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
         );
       }}
     </AppShell>
   );
 }
 
-function NoProperty() {
+function NoProperty({ known }: { known: boolean }) {
   return (
     <div className={cn(panel, "p-10 text-center")}>
       <Building2 aria-hidden="true" className="mx-auto size-10 text-rule" />
-      <h2 className="mt-3 text-2xl">No property yet</h2>
-      <p className="mt-1 text-[15px] text-muted">Add your first property to start keeping its records.</p>
-      <Link href="/onboarding/3" className={cn(btnOutline("md"), "mt-5")}>
-        Add your property
+      <h2 className="mt-3 text-2xl">{known ? "We couldn't find that property" : "No property yet"}</h2>
+      <p className="mt-1 text-[15px] text-body">{known ? "It may have been removed." : "Add your first property to start keeping its records."}</p>
+      <Link href={known ? "/properties" : "/properties/new"} className={cn(btnOutline("md"), "mt-5")}>
+        {known ? "See all properties" : "Add your property"}
       </Link>
     </div>
   );
 }
 
-function Section({ title, icon, edit, count, filled, children }: { title: string; icon: React.ReactNode; edit: number; count?: number; filled?: boolean; children: React.ReactNode }) {
-  return (
-    <section className={panel} aria-label={title}>
-      <div className="flex items-center gap-2.5 border-b border-line px-5 py-3.5">
-        <span className="text-gold-text">{icon}</span>
-        <h3 className="flex-1 font-sans text-base font-semibold tracking-normal">
-          {title} {count != null ? <span className="font-normal text-muted">({count})</span> : null}
-        </h3>
-        <Link href={`/onboarding/${edit}`} className="text-sm font-semibold text-gold-text underline-offset-4 hover:underline">
-          {count || filled ? "Edit" : "Add"}
-          <span className="sr-only"> {title.toLowerCase()}</span>
-        </Link>
-      </div>
-      <div className="px-5 py-3">{children}</div>
-    </section>
-  );
-}
-
-const Empty = ({ text }: { text: string }) => <p className="py-2 text-[15px] text-muted">{text}</p>;
-
-function PropertyBody({ s }: { s: AppState }) {
-  const p = s.property!;
+function PropertyBody({ s, id }: { s: AppState; id: string }) {
+  const p = getProperty(s, id)!;
+  const router = useRouter();
+  const [editing, setEditing] = useState(false);
+  const [confirmRemove, setConfirmRemove] = useState(false);
   const intention = intentions.find((i) => i.id === s.intention)?.title ?? "Not set";
+  const photo = ofProperty(s.photos, id).find((x) => x.src);
+
+  // Opening a property makes it the one the sidebar shows sections for.
+  useEffect(() => {
+    if (getState().activePropertyId !== id) update({ activePropertyId: id });
+  }, [id]);
 
   return (
     <div className="space-y-6">
       <section className={cn(panel, "overflow-hidden")}>
-        <div className="grid md:grid-cols-[minmax(0,1fr)_320px]">
+        {editing ? (
           <div className="p-6 sm:p-8">
-            <p className="text-sm font-semibold text-gold-text">{p.type}</p>
-            <h2 className="mt-1 text-[clamp(1.8rem,3.5vw,2.5rem)] leading-tight">{p.street}</h2>
-            <p className="text-[17px] text-muted">
-              {p.suburb} {p.state} {p.postcode}
-            </p>
-            <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
-              {[
-                ["Your estimate", formatMoney(p.value, p.country)],
-                ["Bedrooms", p.beds],
-                ["Bathrooms", p.baths],
-                ["Car spaces", p.cars],
-                ["Your intention", intention],
-                ["Area updates", s.intelligence.on ? s.intelligence.frequency : "Off"],
-              ].map(([k, v]) => (
-                <div key={String(k)}>
-                  <dt className="text-sm text-muted">{k}</dt>
-                  <dd className="text-[17px] font-semibold tabular-nums">{v}</dd>
-                </div>
-              ))}
-            </dl>
-            <Link href="/onboarding/3" className={cn(btnOutline("sm"), "mt-6")}>
-              Edit details
-            </Link>
+            <h2 className="text-2xl">Edit property details</h2>
+            <div className="mt-5">
+              <PropertyForm
+                initial={p}
+                submitLabel="Save changes"
+                onCancel={() => setEditing(false)}
+                onSave={(np) => {
+                  saveProperty(id, np);
+                  setEditing(false);
+                }}
+              />
+            </div>
+            {id !== MAIN_PROPERTY ? (
+              <div className="mt-6 border-t border-line pt-5">
+                {confirmRemove ? (
+                  <div role="alertdialog" aria-label="Remove this property?" className="flex flex-wrap items-center gap-2 rounded-[var(--radius)] bg-danger-soft px-3 py-2">
+                    <span className="mr-1 text-[15px] font-semibold text-ink">Remove this property and its records?</span>
+                    <button
+                      type="button"
+                      className={btnInk("sm")}
+                      onClick={() => {
+                        removeProperty(id);
+                        router.push("/properties");
+                      }}
+                    >
+                      Yes, remove
+                    </button>
+                    <button type="button" className={btnOutline("sm")} onClick={() => setConfirmRemove(false)}>
+                      Cancel
+                    </button>
+                  </div>
+                ) : (
+                  <button type="button" className="flex items-center gap-1.5 text-sm font-semibold text-danger hover:underline" onClick={() => setConfirmRemove(true)}>
+                    <Trash2 aria-hidden="true" className="size-4" /> Remove this property
+                  </button>
+                )}
+              </div>
+            ) : null}
           </div>
-          <div className="relative flex min-h-56 items-center justify-center bg-card">
-            {s.photos[0]?.src ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={s.photos[0].src} alt={`Photo of ${p.street}`} className="absolute inset-0 size-full object-cover" />
-            ) : (
-              <Illustration name={"hero-property" as IllustrationName} className="max-w-[260px] p-6" sizes="260px" />
-            )}
+        ) : (
+          <div className="grid md:grid-cols-[minmax(0,1fr)_300px]">
+            <div className="p-6 sm:p-8">
+              <p className="text-sm font-semibold text-gold-text">{p.type}</p>
+              <h2 className="mt-1 text-[clamp(1.6rem,3.5vw,2.3rem)] leading-tight">{tidy(p.street)}</h2>
+              <p className="text-[17px] text-body">
+                {tidy(p.suburb)} {p.state} {p.postcode}
+              </p>
+              <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
+                {[
+                  ["Your estimate", formatMoney(p.value, p.country)],
+                  ["Bedrooms", p.beds],
+                  ["Bathrooms", p.baths],
+                  ["Car spaces", p.cars],
+                  ["Your intention", intention],
+                  ["Area updates", s.intelligence.on ? s.intelligence.frequency : "Off"],
+                ].map(([k, v]) => (
+                  <div key={String(k)}>
+                    <dt className="text-sm text-body">{k}</dt>
+                    <dd className="text-[17px] font-semibold tabular-nums">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+              <button type="button" className={cn(btnOutline("sm"), "mt-6")} onClick={() => setEditing(true)}>
+                <Pencil aria-hidden="true" className="size-4" /> Edit details
+              </button>
+            </div>
+            <div className="relative hidden min-h-56 items-center justify-center bg-card md:flex">
+              {photo?.src ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={photo.src} alt={`Photo of ${p.street}`} className="absolute inset-0 size-full object-cover" />
+              ) : (
+                <Illustration name={"hero-property" as IllustrationName} className="max-w-[240px] p-6" sizes="240px" />
+              )}
+            </div>
           </div>
-        </div>
+        )}
       </section>
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-2">
-        <Section title="Tasks" icon={<ListTodo aria-hidden="true" className="size-4" />} edit={6} count={s.tasks.length}>
-          {s.tasks.length ? (
-            <ul className="divide-y divide-line">
-              {s.tasks.map((t) => (
-                <li key={t.id} className="flex items-center justify-between gap-3 py-2.5">
-                  <span>
-                    <span className={cn("block text-[15px] font-semibold", t.done && "text-muted line-through")}>{t.title}</span>
-                    <span className="text-sm text-muted">
-                      {t.category}
-                      {t.due ? ` · due ${formatDate(t.due)}` : ""}
-                    </span>
-                  </span>
-                  {t.done ? <Chip tone="success">Done</Chip> : <Chip tone="warning">To do</Chip>}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <Empty text="No tasks yet." />
-          )}
-        </Section>
-
-        <Section title="Repairs" icon={<Wrench aria-hidden="true" className="size-4" />} edit={6} count={s.issues.length}>
-          {s.issues.length ? (
-            <ul className="divide-y divide-line">
-              {s.issues.map((i) => (
-                <li key={i.id} className="flex items-start justify-between gap-3 py-2.5">
-                  <span>
-                    <span className="block text-[15px] font-semibold">{i.title}</span>
-                    {i.notes ? <span className="text-sm text-muted">{i.notes}</span> : null}
-                  </span>
-                  <Chip tone="danger">Open</Chip>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <Empty text="No repairs logged." />
-          )}
-        </Section>
-
-        <Section title="Safety checks" icon={<ShieldCheck aria-hidden="true" className="size-4" />} edit={6} count={s.compliance.length}>
-          {s.compliance.length ? (
-            <ul className="divide-y divide-line">
-              {s.compliance.map((c) => (
-                <li key={c.id} className="py-2.5">
-                  <span className="block text-[15px] font-semibold">{c.title}</span>
-                  <span className="text-sm text-muted">
-                    {[c.kind, c.checked && `checked ${formatDate(c.checked)}`, c.renews && `renews ${formatDate(c.renews)}`].filter(Boolean).join(" · ")}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <Empty text="No safety checks recorded." />
-          )}
-        </Section>
-
-        <Section title="Documents" icon={<FileText aria-hidden="true" className="size-4" />} edit={6} count={s.documents.length}>
-          {s.documents.length ? (
-            <ul className="divide-y divide-line">
-              {s.documents.map((d) => (
-                <li key={d.id} className="flex items-center justify-between gap-3 py-2.5">
-                  <span className="min-w-0 truncate text-[15px] font-semibold">{d.name}</span>
-                  <Chip>{d.kind}</Chip>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <Empty text="No documents yet." />
-          )}
-        </Section>
-
-        <Section title="People" icon={<Users aria-hidden="true" className="size-4" />} edit={5} count={s.accountant.invited ? 1 : 0}>
-          {s.accountant.invited ? (
-            <div className="flex items-center justify-between gap-3 py-2.5">
-              <span>
-                <span className="block text-[15px] font-semibold">{s.accountant.name}</span>
-                <span className="text-sm text-muted">
-                  Accountant{s.accountant.firm ? `, ${s.accountant.firm}` : ""} · {s.accountant.email}
-                </span>
-              </span>
-              <Chip tone="warning">Invite sent</Chip>
-            </div>
-          ) : (
-            <Empty text="Only you have access." />
-          )}
-        </Section>
-
-        <Section title="Area intelligence" icon={<Sparkles aria-hidden="true" className="size-4" />} edit={8} filled={s.intelligence.on}>
-          {s.intelligence.on ? (
-            <div className="space-y-2 py-2">
-              <p className="flex items-center gap-2 text-[15px]">
-                <Check aria-hidden="true" className="size-4 text-success-text" /> Watching {p.suburb}, {s.intelligence.frequency.toLowerCase()} updates
-              </p>
-              <p className="text-sm text-muted">{s.intelligence.topics.map((t) => topics.find((x) => x.id === t)?.title).filter(Boolean).join(", ")}</p>
-              <Link href="/onboarding/9" className="inline-block text-sm font-semibold text-gold-text underline-offset-4 hover:underline">
-                See your first report
-              </Link>
-            </div>
-          ) : (
-            <Empty text={`Off. Turn it on to hear what changes in ${p.suburb}.`} />
-          )}
-        </Section>
-      </div>
-
-      {s.photos.length > 1 ? (
-        <section className={cn(panel, "p-5")} aria-label="Photos">
-          <h3 className="font-sans text-base font-semibold tracking-normal">Photos ({s.photos.length})</h3>
-          <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {s.photos.map((ph) =>
-              ph.src ? (
-                <li key={ph.id}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={ph.src} alt={ph.name} className="aspect-[4/3] w-full rounded-lg object-cover" />
-                </li>
-              ) : null,
-            )}
-          </ul>
-        </section>
-      ) : null}
+      <PropertyTabs s={s} pid={id} tab="overview" />
     </div>
   );
 }

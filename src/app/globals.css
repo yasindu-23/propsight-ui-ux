@@ -754,6 +754,162 @@ input[type="radio"] {
   .ps-send-cap-b {
     animation: ps-send-rise 700ms var(--ease-soft-out) 3650ms both;
   }
+
+  /* The page behind an open popup does not scroll. */
+  html:has(dialog.ps-modal[open]) {
+    overflow: hidden;
+  }
+  /* Popups (step 6 referral, dashboard welcome): the scrim fades and the card grows in together; leaving is quicker. */
+  .ps-modal::backdrop {
+    background: transparent;
+  }
+  .ps-modal-scrim,
+  .ps-modal-card {
+    transition:
+      opacity 250ms var(--ease-out),
+      transform 250ms var(--ease-out);
+  }
+  .ps-modal[data-leaving] .ps-modal-scrim,
+  .ps-modal[data-leaving] .ps-modal-card {
+    opacity: 0;
+    transition-duration: 180ms;
+  }
+  .ps-modal[data-leaving] .ps-modal-card {
+    transform: scale(0.97);
+  }
+  @starting-style {
+    .ps-modal-scrim {
+      opacity: 0;
+    }
+    .ps-modal-card {
+      opacity: 0;
+      transform: scale(0.95);
+    }
+  }
+  /* The celebration: the outer span carries a piece sideways, the inner one throws it up, then it falls and fades. */
+  @keyframes ps-confetti-x {
+    to {
+      transform: translateX(var(--x));
+    }
+  }
+  @keyframes ps-confetti-y {
+    0% {
+      opacity: 0;
+      transform: translateY(0) rotate(0) scale(0.4);
+      animation-timing-function: cubic-bezier(0.16, 0.8, 0.4, 1);
+    }
+    8% {
+      opacity: 1;
+    }
+    34% {
+      transform: translateY(calc(var(--up) * var(--rise, 1))) rotate(calc(var(--turn) * 0.4)) scale(1);
+      animation-timing-function: cubic-bezier(0.45, 0, 0.75, 0.7);
+    }
+    75% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(var(--down)) rotate(var(--turn)) scale(0.9);
+    }
+  }
+  .ps-confetti-x {
+    animation: ps-confetti-x 1900ms cubic-bezier(0.16, 0.8, 0.4, 1) var(--wait) both;
+  }
+  .ps-confetti-y {
+    animation: ps-confetti-y 1900ms linear var(--wait) both;
+  }
+
+  /* Step 9 document gathering: a document flies in from its source's side, is read beside the home,
+     then drops into the "Your file" stack (scaled down, slightly turned). Vars are set per document. */
+  @keyframes ps-doc-fly {
+    0% {
+      opacity: 0;
+      transform: translate(var(--sx), var(--sy)) scale(0.85);
+    }
+    14% {
+      opacity: 1;
+    }
+    45%,
+    62% {
+      opacity: 1;
+      transform: translate(var(--mx), var(--my)) scale(1.05);
+    }
+    100% {
+      opacity: 1;
+      transform: translate(var(--ex), var(--ey)) scale(0.75) rotate(var(--er));
+    }
+  }
+  .ps-doc-fly {
+    transform-origin: left bottom;
+    animation: ps-doc-fly 2200ms var(--ease-smooth) both;
+  }
+
+  /* Step 9 processing: a gold scan line runs down the gathered documents, again and again, while they are read. */
+  @keyframes ps-doc-scan {
+    from {
+      transform: translateY(-100%);
+    }
+    to {
+      transform: translateY(100%);
+    }
+  }
+  .ps-doc-scan {
+    animation: ps-doc-scan 1.6s var(--ease-smooth) infinite;
+  }
+
+  /* Step 7 connect (about 1.4s, one calm story of what connecting does):
+     1. a gold line draws from the app to your property,
+     2. one record from that app (a receipt, your books, a renewal, a document) travels along it,
+     3. the property gives a small pop as it lands,
+     4. the card turns peach with a fading gold ring, and the tick springs in (ps-tick-in). */
+  .ps-conn-link {
+    transform-origin: left center;
+    animation: ps-send-link 900ms var(--ease-smooth) both;
+  }
+  @keyframes ps-conn-carry {
+    0% {
+      opacity: 0;
+      transform: translateX(0);
+    }
+    15% {
+      opacity: 1;
+    }
+    85% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: translateX(100%);
+    }
+  }
+  .ps-conn-carry {
+    opacity: 0;
+    animation: ps-conn-carry 900ms var(--ease-smooth) 200ms both;
+  }
+  @keyframes ps-conn-land {
+    0%,
+    100% {
+      transform: scale(1);
+    }
+    45% {
+      transform: scale(1.18);
+    }
+  }
+  .ps-conn-land {
+    animation: ps-conn-land 420ms var(--ease-out) 1000ms both;
+  }
+  @keyframes ps-conn-done {
+    from {
+      box-shadow: 0 0 0 0 color-mix(in oklab, var(--gold) 45%, transparent);
+    }
+    to {
+      box-shadow: 0 0 0 8px color-mix(in oklab, var(--gold) 0%, transparent);
+    }
+  }
+  .ps-conn-done {
+    animation: ps-conn-done 650ms var(--ease-out) both;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -811,10 +967,159 @@ input[type="radio"] {
   .ps-send-tick,
   .ps-send-pill,
   .ps-send-cap-a,
-  .ps-send-cap-b {
+  .ps-send-cap-b,
+  .ps-conn-link,
+  .ps-conn-land,
+  .ps-conn-done,
+  .ps-doc-fly,
+  .ps-doc-scan {
     animation: none;
   }
-  .ps-send-x {
+  .ps-send-x,
+  .ps-conn-carry,
+  .ps-confetti-x {
     display: none;
   }
+  .ps-modal-card {
+    transform: none !important;
+  }
 }
+
+/*
+ * Home page motion (owner, 20 Dec 2026).
+ * - Sections "bloom" in as they scroll into view: they rise, grow from 94 % and come into focus.
+ *   CSS scroll-driven, so it follows the scroll exactly and costs nothing on the main thread.
+ * - Smooth scrolling between sections. The one-gesture-one-section jumps live in components/home/section-snap.tsx.
+ * Both are off for reduced motion and in browsers without support (content just shows).
+ */
+@media (prefers-reduced-motion: no-preference) {
+  /* Snap was tried and removed: it pulled the page back to the hero. Smooth scrolling + bloom instead. */
+  html:has(.ps-home) {
+    scroll-behavior: smooth;
+  }
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .ps-bloom {
+      animation: ps-bloom linear both;
+      animation-timeline: view();
+      /* Finished when the block reaches the top of the screen, where a jump lands (section-snap.tsx). */
+      animation-range: entry 0% entry 100%;
+      transform-origin: 50% 70%;
+      will-change: transform, opacity, filter;
+    }
+    @keyframes ps-bloom {
+      0% { opacity: 0; transform: translateY(56px) scale(0.94); filter: blur(10px); }
+      60% { opacity: 1; filter: blur(0); }
+      100% { opacity: 1; transform: none; filter: none; }
+    }
+  }
+}
+
+/*
+ * Home hero top (owner, 20 Dec 2026): words arrive word by word (rise + blur to sharp), the vector house
+ * settles in, the windows light up gold, then the three cards float in one after another.
+ * After that only a very slow, small float and a pointer lean (set by hero-scene.tsx) remain.
+ * Reduced motion: everything is shown at rest.
+ */
+.ps-scene {
+  container-type: inline-size;
+  --mx: 0;
+  --my: 0;
+}
+.ps-hc {
+  font-size: clamp(9.5px, 2.45cqw, 14.5px);
+  translate: calc(var(--mx) * var(--depth) * 1px) calc(var(--my) * var(--depth) * 1px);
+  transition: translate 900ms var(--ease-out);
+}
+.ps-scene-art {
+  translate: calc(var(--mx) * -4px) calc(var(--my) * -3px);
+  transition: translate 900ms var(--ease-out);
+}
+.ps-scene-glow {
+  fill: var(--gold);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ps-word {
+    display: inline-block;
+    animation: ps-word-in 900ms var(--ease-out) both;
+    animation-delay: calc(var(--i) * 55ms + 80ms);
+  }
+  @keyframes ps-word-in {
+    from { opacity: 0; transform: translateY(0.35em); filter: blur(8px); }
+    to { opacity: 1; transform: none; filter: none; }
+  }
+  .ps-hero-rise {
+    animation: ps-word-in 900ms var(--ease-out) both;
+    animation-delay: var(--d, 0ms);
+  }
+
+  .ps-scene-art {
+    animation: ps-scene-in 1100ms var(--ease-out) 150ms both;
+    transform-origin: 50% 90%;
+  }
+  @keyframes ps-scene-in {
+    from { opacity: 0; transform: translateY(24px) scale(0.96); }
+    to { opacity: 1; transform: none; }
+  }
+  .ps-scene-sun {
+    animation: ps-sun-in 1400ms var(--ease-out) 450ms both;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  @keyframes ps-sun-in {
+    from { opacity: 0; transform: translateY(40px) scale(0.7); }
+    to { opacity: 1; transform: none; }
+  }
+  .ps-scene-glow {
+    animation: ps-glow 900ms var(--ease-out) 1300ms both;
+  }
+  @keyframes ps-glow {
+    from { fill: var(--peach); }
+    to { fill: var(--gold); }
+  }
+  .ps-scene-links {
+    animation: ps-fade 800ms var(--ease-out) 1700ms both;
+  }
+  @keyframes ps-fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  .ps-hc-in {
+    animation: ps-card-in 900ms var(--ease-out) both;
+    animation-delay: calc(var(--i) * 220ms + 900ms);
+  }
+  @keyframes ps-card-in {
+    from { opacity: 0; transform: translateY(18px) scale(0.94); filter: blur(6px); }
+    to { opacity: 1; transform: none; filter: none; }
+  }
+  .ps-hc-float {
+    animation: ps-float 7s ease-in-out infinite alternate;
+    animation-delay: calc(var(--i) * -2.3s);
+  }
+  @keyframes ps-float {
+    from { transform: translateY(-3px); }
+    to { transform: translateY(4px); }
+  }
+  .ps-hc-bell {
+    animation: ps-bell 900ms var(--ease-out) 1900ms both;
+    transform-origin: 50% 10%;
+  }
+  @keyframes ps-bell {
+    0%, 100% { transform: rotate(0); }
+    20% { transform: rotate(14deg); }
+    45% { transform: rotate(-10deg); }
+    70% { transform: rotate(5deg); }
+  }
+  .ps-hc-spark path {
+    stroke-dasharray: 1;
+    animation: ps-draw 1200ms var(--ease-out) 1700ms both;
+  }
+  @keyframes ps-draw {
+    from { stroke-dashoffset: 1; }
+    to { stroke-dashoffset: 0; }
+  }
+}
+

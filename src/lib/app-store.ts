@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { TOTAL_STEPS } from "@/content/onboarding";
 
 /**
  * Demo app state (frontend only, no backend).
@@ -24,17 +25,29 @@ export type Property = {
   value: number | null;
 };
 
-export type DocItem = { id: string; name: string; kind: string; size: number };
-export type PhotoItem = { id: string; name: string; src: string | null };
-export type ComplianceItem = { id: string; title: string; kind: string; checked: string; renews: string };
-export type TaskItem = { id: string; title: string; category: string; due: string; done: boolean };
-export type IssueItem = { id: string; title: string; notes: string };
+/** A property added after the first one (the first lives in `property`, id "main"). */
+export type ExtraProperty = Property & { id: string };
+
+/*
+ * Records can belong to any property. `propertyId` is optional: records saved before
+ * more than one property existed have none, and belong to the first property ("main").
+ */
+export type DocItem = { id: string; name: string; kind: string; size: number; propertyId?: string };
+export type PhotoItem = { id: string; name: string; src: string | null; propertyId?: string };
+export type ComplianceItem = { id: string; title: string; kind: string; checked: string; renews: string; propertyId?: string };
+export type Priority = "High" | "Medium" | "Low";
+/** priority is optional so tasks saved before it existed still load (they count as Medium). */
+export type TaskItem = { id: string; title: string; category: string; due: string; done: boolean; priority?: Priority; propertyId?: string };
+export type AreaReport = { id: string; propertyId: string; date: string; topics: string[]; auto: boolean };
+export type IssueItem = { id: string; title: string; notes: string; propertyId?: string };
 
 export type AppState = {
   v: 2;
+  /** Which step list this save uses (7 steps since 22 Dec 2026); older saves get their step numbers moved once. */
+  flow: 7;
   session: { email: string; since: number } | null;
   welcomeSeen: boolean;
-  /** Furthest onboarding step reached (1–9). */
+  /** Furthest onboarding step reached (1–7). */
   step: number;
   /** Steps the user filled in (green tick in the step row). */
   completed: number[];
@@ -44,7 +57,21 @@ export type AppState = {
   intention: Intention | null;
   goals: string[];
   heardFrom: string;
+  /** Their own words when heardFrom is "Other". */
+  heardOther: string;
+  /** The friend's referral link when heardFrom is a friend or family member. */
+  referral: string;
   property: Property | null;
+  /** More properties, added from the sidebar switcher. */
+  extraProperties: ExtraProperty[];
+  /** The property the sidebar shows sections for. */
+  activePropertyId: string;
+  /** Features the user has opened since they unlocked (their "New" label goes away). */
+  seenFeatures: string[];
+  /** Area intelligence reports generated so far: property id → ISO date of the first one. */
+  areaReports: Record<string, string>;
+  /** Every area report made, newest first, with the topics it covered (so old ones can be opened again). */
+  areaHistory: AreaReport[];
   profile: { name: string; dial: string; phone: string; whatsapp: boolean; photo: string | null };
   accountant: { name: string; email: string; firm: string; invited: boolean };
   documents: DocItem[];
@@ -57,6 +84,10 @@ export type AppState = {
   welcomeReminder: boolean;
   twoFactor: boolean;
   checklistHidden: boolean;
+  /** The AI report has been shown on the dashboard (it opens full screen once, right after setup). */
+  reportSeen: boolean;
+  /** First dashboard visit after the report: the how-it-works film, then the invite, then never again. */
+  intro: "video" | "invite" | "done";
 };
 
 const KEY = "propsights-demo:v2";
@@ -65,6 +96,7 @@ const OLD_KEYS = ["propsights-demo:v1", "propsights-demo:v1:email"];
 
 export const emptyState = (): AppState => ({
   v: 2,
+  flow: 7,
   session: null,
   welcomeSeen: false,
   step: 1,
@@ -74,7 +106,14 @@ export const emptyState = (): AppState => ({
   intention: null,
   goals: [],
   heardFrom: "",
+  heardOther: "",
+  referral: "",
   property: null,
+  extraProperties: [],
+  activePropertyId: "main",
+  seenFeatures: [],
+  areaReports: {},
+  areaHistory: [],
   profile: { name: "", dial: "+61", phone: "", whatsapp: false, photo: null },
   accountant: { name: "", email: "", firm: "", invited: false },
   documents: [],
@@ -87,6 +126,8 @@ export const emptyState = (): AppState => ({
   welcomeReminder: true,
   twoFactor: false,
   checklistHidden: false,
+  reportSeen: false,
+  intro: "video",
 });
 
 let current: AppState | null = null;
@@ -100,6 +141,14 @@ function read(): AppState {
     const parsed = raw ? (JSON.parse(raw) as Partial<AppState>) : null;
     // Unknown or old versions start fresh instead of crashing.
     current = parsed && parsed.v === 2 ? { ...emptyState(), ...parsed } : emptyState();
+    // Older saves: area intelligence was the last step (8, then 6) and is now 7; the removed steps are dropped.
+    // They continue at step 6 at most, so the new "How did you hear about us?" step is not missed.
+    if (parsed && parsed.flow !== 7) {
+      const area = (parsed.flow as number | undefined) === 6 ? 6 : 8;
+      const move = (l: number[]) => l.filter((x) => x < 6 || x === area).map((x) => (x === area ? 7 : x));
+      current = { ...current, flow: 7, completed: move(current.completed), skipped: move(current.skipped), step: Math.min(current.step, 6) };
+    }
+    current = { ...current, step: Math.min(current.step, TOTAL_STEPS) };
   } catch {
     current = emptyState();
   }
@@ -219,4 +268,52 @@ export function initials(name: string, email = "") {
 
 export const firstName = (s: AppState) => s.profile.name.trim().split(/\s+/)[0] || "there";
 
+/** The user's own referral link (demo). */
+export function inviteLink(s: AppState) {
+  const code = ((s.session?.email ?? "PROPS").replace(/[^a-z]/gi, "").slice(0, 5) || "PROPS").toUpperCase() + "26";
+  return `https://propsights.com.au/?ref=${code}`;
+}
+
 export const addressLine = (p: Property) => `${p.street}, ${p.suburb} ${p.state} ${p.postcode}`;
+
+/* ---------- Several properties ---------- */
+
+export const MAIN_PROPERTY = "main";
+
+/** Every property, first one first, each with its id. */
+export function allProperties(s: AppState): ExtraProperty[] {
+  return [...(s.property ? [{ ...s.property, id: MAIN_PROPERTY }] : []), ...s.extraProperties];
+}
+
+export function getProperty(s: AppState, id: string): ExtraProperty | null {
+  return allProperties(s).find((p) => p.id === id) ?? null;
+}
+
+/** Records that belong to one property (records without a propertyId belong to the first). */
+export function ofProperty<T extends { propertyId?: string }>(list: T[], id: string): T[] {
+  return list.filter((x) => (x.propertyId ?? MAIN_PROPERTY) === id);
+}
+
+/** Saves a property: the first one lives in `property`, the rest in `extraProperties`. */
+export function saveProperty(id: string, p: Property) {
+  update((s) =>
+    id === MAIN_PROPERTY || !s.property
+      ? { property: p }
+      : { extraProperties: s.extraProperties.some((x) => x.id === id) ? s.extraProperties.map((x) => (x.id === id ? { ...p, id } : x)) : [...s.extraProperties, { ...p, id }] },
+  );
+}
+
+/** Removes an added property and its records (the first property can't be removed). */
+export function removeProperty(id: string) {
+  if (id === MAIN_PROPERTY) return;
+  const keep = <T extends { propertyId?: string }>(l: T[]) => l.filter((x) => x.propertyId !== id);
+  update((s) => ({
+    extraProperties: s.extraProperties.filter((x) => x.id !== id),
+    activePropertyId: s.activePropertyId === id ? MAIN_PROPERTY : s.activePropertyId,
+    documents: keep(s.documents),
+    photos: keep(s.photos),
+    compliance: keep(s.compliance),
+    tasks: keep(s.tasks),
+    issues: keep(s.issues),
+  }));
+}

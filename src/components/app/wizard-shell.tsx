@@ -6,8 +6,8 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Check, ChevronDown, Sparkles } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { Spinner } from "@/components/forms/field";
-import { partOf, steps, TOTAL_STEPS } from "@/content/onboarding";
-import { getState, update, useApp, type AppState } from "@/lib/app-store";
+import { steps, TOTAL_STEPS } from "@/content/onboarding";
+import { update, useApp, type AppState } from "@/lib/app-store";
 import { btnGhost, btnGold, btnOutline, cn, focusRing } from "@/lib/ui";
 
 import { WizardSkeleton } from "./skeletons";
@@ -15,7 +15,9 @@ import { WizardSkeleton } from "./skeletons";
 /** Moves through the wizard. While editing after setup, every save returns to the dashboard. */
 export function useWizard(n: number) {
   const router = useRouter();
-  const editing = getState().setupDone;
+  // Owner (demo): even after setup is saved, the user moves through the steps exactly as in onboarding
+  // (Back, Continue, the step row), so they can go back and look at any earlier step. No separate edit mode.
+  const editing = false;
 
   /** Filled: the step gets a green tick. skip(): left for later, colour only, no tick. */
   function next() {
@@ -39,7 +41,8 @@ export function useWizard(n: number) {
     if (editing) router.push("/dashboard");
     else
       router.push(
-        n === TOTAL_STEPS ? "/onboarding/done" : `/onboarding/${n + 1}`,
+        // Owner: finishing setup plays the AI report animation full screen first; the dashboard comes after it.
+        n === TOTAL_STEPS ? "/report" : `/onboarding/${n + 1}`,
       );
   }
 
@@ -73,7 +76,6 @@ export function StepGate({
 /** The last step shown, so the next one slides in from the side the user is heading to. */
 let lastStep = 0;
 
-const HINT_KEY = "propsights-demo:scroll-hint-seen";
 
 export function WizardShell({
   n,
@@ -111,29 +113,16 @@ export function WizardShell({
     scrollRef.current?.scrollTo({ top: 0 });
   }, [n]);
 
-  // "More below" hint: shown only the first time a step can scroll (owner: once is enough).
-  // As soon as the user scrolls or taps it, it is remembered and never shown again.
+  // "More below" hint (owner): every time a step opens with more below, tell the user they can scroll.
+  // It hides once they scroll on that visit, and shows again the next time they open the step.
   const [more, setMore] = useState(false);
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
-    const seen = () => {
-      try {
-        return localStorage.getItem(HINT_KEY) === "1";
-      } catch {
-        return false;
-      }
-    };
-    if (seen()) return;
+    let scrolled = false;
     const check = () => {
-      if (el.scrollTop > 16) {
-        try {
-          localStorage.setItem(HINT_KEY, "1");
-        } catch {}
-        setMore(false);
-        return;
-      }
-      setMore(!seen() && el.scrollHeight - el.clientHeight > 24);
+      if (el.scrollTop > 16) scrolled = true;
+      setMore(!scrolled && el.scrollHeight - el.clientHeight > 24);
     };
     check();
     el.addEventListener("scroll", check, { passive: true });
@@ -214,7 +203,7 @@ export function WizardShell({
               </div>
             </div>
           </div>
-          {/* Owner: tell people they can scroll, in the theme gold. Tapping it scrolls down a screen. */}
+          {/* Owner: tell people they can scroll, in a softer theme gold (75%), square corners. Tapping it scrolls down a screen. */}
           <button
             type="button"
             tabIndex={more ? 0 : -1}
@@ -224,7 +213,7 @@ export function WizardShell({
               el?.scrollBy({ top: el.clientHeight * 0.7, behavior: "smooth" });
             }}
             className={cn(
-              "absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-gold py-1.5 pl-3.5 pr-3 text-sm font-semibold text-ink transition-[opacity,translate] duration-300",
+              "absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-[var(--radius)] bg-gold/75 py-1.5 pl-3.5 pr-3 text-sm font-semibold text-ink backdrop-blur-sm transition-[opacity,translate] duration-300",
               more ? "opacity-100" : "pointer-events-none translate-y-2 opacity-0",
             )}
           >
@@ -297,10 +286,8 @@ export function WizardShell({
   );
 }
 
-/** Only the current part's steps (5, then 4) in one row at the top, numbered within the part. */
+/** All 7 steps in one row at the top. */
 function StepBar({ n, s }: { n: number; s: AppState | null }) {
-  const part = partOf(n);
-  const inPart = steps.filter((st) => st.n >= part.from && st.n <= part.to);
   // The step the user was on before this render: when it has just been passed, its tick pops in green.
   const [shown, setShown] = useState(n);
   const [leaving, setLeaving] = useState(n);
@@ -309,10 +296,9 @@ function StepBar({ n, s }: { n: number; s: AppState | null }) {
     setShown(n);
   }
   return (
-    <nav aria-label="Setup steps" className="min-w-0 max-w-[560px] flex-1">
-      {/* key: the row re-enters when the user moves into part 2. */}
-      <ol key={part.n} className="ps-step-in flex items-start">
-        {inPart.map((st, i) => {
+    <nav aria-label="Setup steps" className="min-w-0 max-w-[760px] flex-1">
+      <ol className="ps-step-in flex items-start">
+        {steps.map((st, i) => {
           const current = st.n === n;
           // A filled step always shows a green tick, even when the user goes back to it (owner).
           // The step you are on still gets the soft ring, so you can tell where you are.
@@ -343,7 +329,7 @@ function StepBar({ n, s }: { n: number; s: AppState | null }) {
                   strokeWidth={3}
                 />
               ) : (
-                st.n - part.from + 1
+                st.n
               )}
             </span>
           );
@@ -351,7 +337,7 @@ function StepBar({ n, s }: { n: number; s: AppState | null }) {
             <>
               <span
                 className={cn(
-                  "mt-1.5 hidden whitespace-nowrap text-center text-xs leading-tight md:block",
+                  "mt-1.5 hidden whitespace-nowrap text-center text-xs leading-tight lg:block",
                   current
                     ? "font-semibold text-ink"
                     : done

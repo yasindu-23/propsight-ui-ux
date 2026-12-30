@@ -334,12 +334,16 @@ export const portfolioSizes = ["1–2 properties", "3–10 properties", "10+ pro
 
 // Navigation -----------------------------------------------------------------
 
-export const nav = [
-  { href: "/why-propsights", label: "Why Propsights" },
-  { href: "/features", label: "Features" },
-  { href: "/how-it-works", label: "How it works" },
-  { href: "/plans", label: "Plans" },
-];
+/** Top bar: only what a visitor needs (owner, 20 Dec 2026). The rest is on the home page and in the footer. */
+export const nav = [{ href: "/plans", label: "Plans" }];
+
+/** Footer keeps every page. */
+export const pages = {
+  why: { href: "/why-propsights", label: "Why Propsights" },
+  features: { href: "/features", label: "Features" },
+  how: { href: "/how-it-works", label: "How it works" },
+  plans: { href: "/plans", label: "Plans" },
+};
 
 export const legalSections = {
   privacy: [

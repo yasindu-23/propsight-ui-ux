@@ -26,7 +26,7 @@ export const input =
   "h-11 w-full rounded-[var(--radius)] border border-line bg-white px-3.5 text-base text-ink sm:text-[15px] placeholder:text-muted/70 transition-[border-color,box-shadow] focus-visible:border-rule focus-visible:outline-none aria-[invalid=true]:border-danger";
 
 /** One h2 size for section headings across pages. */
-export const h2 = "text-[clamp(1.75rem,4vw,2.6rem)] font-bold leading-tight";
+export const h2 = "text-[clamp(1.75rem,4vw,2.6rem)] font-semibold leading-tight";
 
 export const label = "mb-1.5 block text-sm font-semibold text-ink";
 
@@ -57,3 +57,6 @@ export const press = "ps-press";
 
 /** Square outline button for a single icon (Back arrow). Phones 52px, larger screens 44px. */
 export const btnOutlineIcon = `${base} ps-btn-outline size-13 shrink-0 border border-line bg-white p-0 text-ink hover:border-rule md:size-11`;
+
+/** Home sections (20 Dec 2026): one frame for every vector picture, so every illustration has the same size. */
+export const artFrame = "flex h-56 items-center justify-center rounded-[var(--radius)] bg-sand p-6 sm:h-64";

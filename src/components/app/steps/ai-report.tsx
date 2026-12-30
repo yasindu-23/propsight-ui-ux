@@ -4,11 +4,11 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import { createPortal } from "react-dom";
 import Image from "next/image";
 import brandLogo from "../../../../public/brand/propsights-logo.png";
-import { Check, CloudSun, FileCheck2, House, Landmark, LineChart, MapPinned, Newspaper, RotateCcw, Scale, ShieldCheck, Sparkles, Waves } from "lucide-react";
-import { useWizard, WizardShell } from "@/components/app/wizard-shell";
+import { ArrowRight, Check, CloudSun, FileSearch, House, Landmark, LineChart, MapPinned, Newspaper, PenLine, RotateCcw, ShieldCheck, Sparkles } from "lucide-react";
 import { intentions, sampleReport, topics } from "@/content/onboarding";
-import type { AppState } from "@/lib/app-store";
-import { btnOutline, cn } from "@/lib/ui";
+import { firstName, type AppState } from "@/lib/app-store";
+import { btnGold, btnOutline, cn } from "@/lib/ui";
+import { BuiltFromYou, NextMoves, PersonalSummary, personalFigures, ReportEnding, tidy, YouVsSuburb } from "./report-personal";
 import { SOURCE_STAGGER, SuburbScan3D } from "./suburb-scan-3d";
 
 /*
@@ -19,7 +19,10 @@ import { SOURCE_STAGGER, SuburbScan3D } from "./suburb-scan-3d";
  *
  * One clock (elapsed ms, local to <Analysis> so only that panel re-renders) drives everything:
  *   0.0–3.5s    getting to know your home     (3D: camera glides in, scan rings pulse from the home)
- *   3.5–8.0s    gathering trusted information (3D: source nodes rise, arcs grow home, data packets travel)
+ *   3.5–8.0s    gathering trusted information (3D: source nodes rise, arcs grow home, data packets travel;
+ *               owner: one document per source flies in, is read beside the home, then drops into "Your file";
+ *               then the file is processed in a card beside it: read (8–12s), checked (12–16s),
+ *               and turned into "Your report" as it is written (16–21s))
  *   8.0–12.2s   comparing homes like yours    (3D: a warm value heatmap washes the blocks; sold homes rise in gold)
  *   12.2–16.2s  double-checking every fact    (3D: arcs brighten, packets speed up)
  *   16.2–21.3s  writing your report
@@ -56,16 +59,18 @@ const SOURCES = [
 /** When each source is checked: matches the moment its 3D arc reaches the home (see suburb-scan-3d). */
 const sourceCheckedAt = (i: number) => PHASES[1] + 1600 + i * SOURCE_STAGGER;
 
-/** The safety checks shown while "double-checking": what keeps a bad surprise out of the report. */
-const SAFETY = [
-  { icon: Waves, label: "Flood and bushfire maps", checks: "Risk to value and insurance", color: "#C9731C" },
-  { icon: FileCheck2, label: "Zoning and planning rules", checks: "What can be built near you", color: "#1B1F26" },
-  { icon: Scale, label: "Prices match real sales", checks: "Every number agrees", color: "#EE9F3A" },
-];
-const safetyCheckedAt = (i: number) => PHASES[3] + 1000 + i * 1000;
+/** One document per source (same order and colour as SOURCES): what the AI gathers into the user's file. */
+const DOCS = ["Title and rates", "Recent sales", "News article", "Planning notice", "Weather report"];
+/** Each document flies for 2.2s; it is read beside the home at ~45%, the moment its source is ticked. */
+const DOC_FLIGHT = 2200;
+const docStartAt = (i: number) => sourceCheckedAt(i) - DOC_FLIGHT * 0.45;
 
-export function StepAiReport({ s }: { s: AppState }) {
-  const { next } = useWizard(9);
+
+/**
+ * Owner (19 Dec 2026): the AI report is no longer an onboarding step. "Finish setup" opens it full screen
+ * (/report): the generation animation, then the report. "Go to dashboard" (or Esc) goes on to the dashboard.
+ */
+export function AiReportScreen({ s, onClose }: { s: AppState; onClose: () => void }) {
   const p = s.property;
   const suburb = p?.suburb ? titleCase(p.suburb) : "your suburb";
   const report = useMemo(() => sampleReport(suburb, p?.country ?? "AU"), [suburb, p?.country]);
@@ -80,17 +85,36 @@ export function StepAiReport({ s }: { s: AppState }) {
   const [view, setView] = useState<"analysing" | "report">(() => (reduceMotion() ? "report" : "analysing"));
   const [run, setRun] = useState(0);
 
-  return (
-    <WizardShell
-      n={9}
-      onContinue={next}
-      busy={view === "analysing"}
-      continueLabel={view === "report" ? undefined : "Generating…"}
-    >
-      {view === "analysing" ? (
-        <Analysis key={run} suburb={suburb} home={home} sales={sales} role={role?.title} onDone={() => setView("report")} />
-      ) : (
+  // Esc closes the finished report (not the animation: that is the report being written).
+  useEffect(() => {
+    if (view !== "report") return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [view, onClose]);
+
+  const mounted = useSyncExternalStore(noopSubscribe, () => true, () => false);
+  if (!mounted) return null;
+
+  if (view === "analysing") {
+    return <Analysis key={run} suburb={suburb} home={home} sales={sales} role={role?.title} onDone={() => setView("report")} />;
+  }
+
+  return createPortal(
+    <div role="dialog" aria-modal="true" aria-label="Your AI report" className="fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-white print:static print:overflow-visible">
+      <header className="sticky top-0 z-10 border-b border-line bg-white/95 backdrop-blur-sm print:hidden">
+        <div className="mx-auto flex w-full max-w-[1040px] items-center justify-between gap-3 px-5 py-3 sm:px-8">
+          <Image src={brandLogo} alt="Propsights" className="h-7 w-auto max-w-none" sizes="160px" />
+          <button type="button" className={btnGold("md")} onClick={onClose}>
+            Go to dashboard
+            <ArrowRight aria-hidden="true" className="ps-arrow size-4" />
+          </button>
+        </div>
+      </header>
+      <div className="mx-auto w-full max-w-[1040px] px-5 py-6 sm:px-8 sm:py-10">
         <Report
+          s={s}
+          onClose={onClose}
           suburb={suburb}
           home={home}
           focus={watch.map((t) => t.short.toLowerCase())}
@@ -104,8 +128,9 @@ export function StepAiReport({ s }: { s: AppState }) {
             setView("analysing");
           }}
         />
-      )}
-    </WizardShell>
+      </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -144,7 +169,7 @@ function Analysis({ suburb, home, sales, role, onDone }: { suburb: string; home:
 
   // Each stage: what the AI is doing, and in plain words what that means for you.
   const stages = [
-    { title: "Getting to know your home", text: `Your ${home} in ${suburb}${asRole ? `, and what you want from it ${asRole}` : ""}.` },
+    { title: "Getting to know your home", text: `Your ${home}${asRole ? `, and what you want from it ${asRole}` : ""}.` },
     { title: "Gathering trusted information", text: "Government records, market data, local news, planning notices, weather and environment." },
     { title: "Comparing homes like yours", text: `${sales} homes near you that sold recently.` },
     { title: "Double-checking every fact", text: "Only what trusted sources agree on goes in your report." },
@@ -185,8 +210,10 @@ function Analysis({ suburb, home, sales, role, onDone }: { suburb: string; home:
         </div>
       </header>
 
-      {/* The 3D scan fills the screen; the checklist sits on the right (below it on phones). */}
-      <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
+      {/* Owner: the 3D scan on the left and the report being made on the right, side by side, both fully visible.
+          The stage text list was removed: the status line above says what is happening.
+          [container-type:size] lets the documents fly from the scene to the file in screen-relative units. */}
+      <div className="relative flex min-h-0 flex-1 flex-col [container-type:size] sm:flex-row">
         <div className="relative min-h-0 flex-1">
           {no3d ? (
             <div className="flex h-full items-center justify-center p-6">
@@ -206,36 +233,8 @@ function Analysis({ suburb, home, sales, role, onDone }: { suburb: string; home:
           )}
         </div>
 
-        {/* What it is doing for you: done stages ticked, the current one explained, the rest waiting. */}
-        <div className="flex shrink-0 items-center px-6 pb-8 sm:w-[380px] sm:pb-0 sm:pr-12 lg:w-[420px]">
-          <ol className="w-full min-w-0 space-y-3.5">
-            {stages.map((st, i) => {
-              const done = phase > i;
-              const now = phase === i;
-              return (
-                <li key={st.title} className={cn("flex gap-3 transition-opacity duration-500", done || now ? "opacity-100" : "opacity-35")}>
-                  <span
-                    className={cn(
-                      "mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full",
-                      done ? "bg-gold text-white" : now ? "border-2 border-gold" : "border border-rule",
-                    )}
-                  >
-                    {done ? <Check aria-hidden="true" className="ps-ai-pop size-3.5" strokeWidth={3.5} /> : now ? <span className="size-2 animate-pulse rounded-full bg-gold motion-reduce:animate-none" /> : null}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className={cn("text-base", now ? "font-semibold text-ink" : "text-ink")}>{st.title}</p>
-                    {now && i === 1 ? (
-                      <Checks items={SOURCES} at={sourceCheckedAt} elapsed={elapsed} />
-                    ) : now && i === 3 ? (
-                      <Checks items={SAFETY} at={safetyCheckedAt} elapsed={elapsed} />
-                    ) : now ? (
-                      <p className="ps-ai-in mt-0.5 text-sm leading-snug text-muted">{st.text}</p>
-                    ) : null}
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
+        <div className="flex shrink-0 items-center justify-center px-6 pb-8 sm:w-[380px] sm:pb-0 sm:pr-12 lg:w-[420px]">
+          <ReportBuild elapsed={elapsed} phase={phase} />
         </div>
       </div>
 
@@ -259,7 +258,7 @@ function Analysis({ suburb, home, sales, role, onDone }: { suburb: string; home:
           </span>
           <p className="ps-ready-text mt-6 font-serif text-3xl text-ink sm:text-4xl [--d:0.35s]">Your report is ready</p>
           <p className="ps-ready-text mt-2 text-base text-muted [--d:0.5s]">
-            Written just for your {home} in {suburb}
+            Written just for your {home}
           </p>
         </div>
       ) : null}
@@ -268,43 +267,154 @@ function Analysis({ suburb, home, sales, role, onDone }: { suburb: string; home:
   );
 }
 
-/** What is being checked right now: each item lights up, then gets a tick in its own colour. */
-function Checks({
-  items,
-  at,
-  elapsed,
-}: {
-  items: { icon: React.ComponentType<{ className?: string }>; label: string; checks: string; color: string }[];
-  at: (i: number) => number;
-  elapsed: number;
-}) {
+/** When each gathered document is read (comparing) and checked (double-checking), one after another. */
+const readAt = (i: number) => PHASES[2] + 500 + i * 650;
+const verifiedAt = (i: number) => PHASES[3] + 500 + i * 650;
+
+/**
+ * The report being made (owner), in the right column beside the 3D scan:
+ * - Gathering: one document per source flies out of the scene (from its side of the home), and drops
+ *   into "Your file". --hx/--hy say where the home is from the file (left of it on screens, above it on phones).
+ * - Comparing: a card below the file reads each document, with a gold scan line; each gets a tick.
+ * - Double-checking: each gets a gold shield, and the file a gold tick.
+ * - Writing: the documents slide down into the card, which becomes "Your report", written line by line.
+ * Transform and opacity only.
+ */
+function ReportBuild({ elapsed, phase }: { elapsed: number; phase: number }) {
+  const landed = DOCS.filter((_, i) => elapsed >= docStartAt(i) + DOC_FLIGHT).length;
+  const merged = phase >= 4;
   return (
-    <ul className="ps-ai-in mt-2 space-y-2">
-      {items.map((it, i) => {
-        const done = elapsed >= at(i);
-        const active = !done && elapsed >= at(i) - 850;
-        const Icon = it.icon;
-        return (
-          <li key={it.label} className={cn("flex items-center gap-2 transition-opacity duration-300", done || active ? "opacity-100" : "opacity-40")}>
-            <span
-              className={cn("flex size-6 shrink-0 items-center justify-center rounded-full", active && "ps-check-active")}
-              style={{ background: `color-mix(in oklab, ${it.color} 14%, white)`, color: it.color }}
-            >
-              <Icon aria-hidden="true" className="size-3.5" />
+    <div className="flex w-full max-w-[320px] flex-col items-center gap-5 [--hx:0px] [--hy:-46cqh] sm:[--hx:-50cqw] sm:[--hy:110px]">
+      {/* Your file: nothing shows here (owner: no empty box) until the first document lands. */}
+      <div className="flex flex-col items-center gap-2">
+        <div className="relative h-[132px] w-[156px]">
+          {DOCS.map((name, i) => {
+            if (elapsed < docStartAt(i)) return null;
+            const src = SOURCES[i];
+            const Icon = src.icon;
+            const a = (src.a * Math.PI) / 180;
+            return (
+              <div
+                key={name}
+                aria-hidden="true"
+                className={cn(
+                  "absolute bottom-0 left-0 transition-[opacity,translate] duration-700 ease-[var(--ease-smooth)]",
+                  merged && "translate-y-[150px] opacity-0",
+                )}
+                style={{ zIndex: i, transitionDelay: merged ? `${(DOCS.length - 1 - i) * 90}ms` : undefined }}
+              >
+                <div
+                  className="ps-doc-fly"
+                  style={
+                    {
+                      "--sx": `calc(var(--hx) + ${(Math.cos(a) * 30).toFixed(1)}cqw)`,
+                      "--sy": `calc(var(--hy) + ${(Math.sin(a) * 30).toFixed(1)}cqh)`,
+                      "--mx": `calc(var(--hx) + ${(Math.cos(a) * 9).toFixed(1)}cqw)`,
+                      "--my": `calc(var(--hy) + ${(Math.sin(a) * 9).toFixed(1)}cqh)`,
+                      "--ex": `${i * 2}px`,
+                      "--ey": `${-i * 5}px`,
+                      "--er": `${(i % 2 ? 1 : -1) * (1.5 + i)}deg`,
+                      animationDuration: `${DOC_FLIGHT}ms`,
+                    } as React.CSSProperties
+                  }
+                >
+                  <div className="w-[156px] rounded-[var(--radius)] border border-line bg-white p-3">
+                    <span className="block h-[3px] w-full rounded-full" style={{ background: src.color }} />
+                    <span className="mt-2 flex items-center gap-1.5">
+                      <Icon className="size-4 shrink-0" style={{ color: src.color }} />
+                      <span className="truncate text-xs font-semibold text-ink">{name}</span>
+                    </span>
+                    <span className="mt-2.5 block h-1.5 w-full rounded-full bg-line" />
+                    <span className="mt-1.5 block h-1.5 w-4/5 rounded-full bg-line" />
+                    <span className="mt-1.5 block h-1.5 w-3/5 rounded-full bg-line" />
+                    <span className="mt-1.5 block h-1.5 w-2/3 rounded-full bg-line" />
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+          {landed && phase >= 3 && !merged ? (
+            <span className="ps-ai-pop absolute -right-2.5 -top-2.5 z-10 flex size-7 items-center justify-center rounded-full bg-gold text-white">
+              <Check className="size-4" strokeWidth={3.5} />
             </span>
-            <span className="min-w-0 flex-1 leading-tight">
-              <span className="block truncate text-sm text-ink">{it.label}</span>
-              <span className="block truncate text-xs text-muted">{active ? "Checking…" : it.checks}</span>
-            </span>
-            {done ? <Check aria-hidden="true" className="ps-ai-pop size-4 shrink-0" style={{ color: it.color }} strokeWidth={3} /> : null}
-          </li>
-        );
-      })}
-    </ul>
+          ) : null}
+        </div>
+        <span className={cn("text-sm font-semibold text-ink transition-opacity duration-500", (merged || !landed) && "opacity-0")}>
+          {phase >= 3 ? "Checked" : "Your file"}
+        </span>
+      </div>
+
+      {/* Processing the file, then the report itself. Space is kept so nothing jumps. */}
+      <div className="min-h-[236px] w-full">{phase >= 2 && phase < 5 ? <ProcessCard elapsed={elapsed} phase={phase} /> : null}</div>
+    </div>
   );
 }
 
-/* ---------- The radar: minimal rings, a thin scan line, your property in the middle ---------- */
+/** Owner: the user's location is never shown during the animation (only in the finished report). */
+function ProcessCard({ elapsed, phase }: { elapsed: number; phase: number }) {
+  const writing = phase >= 4;
+  const title = writing ? "Writing your report" : phase === 3 ? "Checking every fact" : "Reading your file";
+  const Icon = writing ? PenLine : phase === 3 ? ShieldCheck : FileSearch;
+  return (
+    <div className="ps-ai-in w-full rounded-[var(--radius)] border border-line bg-white p-4">
+      <p key={title} className="ps-ai-in flex items-center gap-2 text-sm font-semibold text-ink">
+        <Icon className="size-4 text-gold-text" />
+        <span className="ps-shimmer-text">{title}…</span>
+      </p>
+
+      {writing ? (
+        <div key="report" className="ps-ai-in mt-3">
+          <span className="block h-[3px] w-full rounded-full bg-gold" />
+          <p className="mt-2.5 truncate font-serif text-xl leading-tight text-ink">Your property report</p>
+          <div className="mt-3 flex items-end gap-1.5" aria-hidden="true">
+            {[38, 52, 46, 64, 78].map((h, k) => (
+              <span
+                key={k}
+                className="ps-bar-grow block w-4 rounded-t-[2px] bg-gold/70 last:bg-gold"
+                style={{ height: `${h * 0.4}px`, animationDelay: `${300 + k * 120}ms` }}
+              />
+            ))}
+          </div>
+          {["w-full", "w-11/12", "w-4/5", "w-full", "w-2/3"].map((w, k) => (
+            <span
+              key={k}
+              className={cn("ps-bar-grow-x mt-2 block h-1.5 rounded-full bg-rule", w)}
+              style={{ animationDelay: `${900 + k * 650}ms`, animationDuration: "600ms" }}
+            />
+          ))}
+          <span className="ps-caret mt-1.5 inline-block h-3.5 w-[2px] bg-gold" />
+        </div>
+      ) : (
+        <div className="relative mt-3 overflow-hidden">
+          <span aria-hidden="true" className="ps-doc-scan absolute inset-0">
+            <span className="absolute inset-x-0 bottom-0 h-7 bg-gradient-to-b from-transparent to-gold/20" />
+            <span className="absolute inset-x-0 bottom-0 h-[2px] bg-gold" />
+          </span>
+          <ul className="relative space-y-2">
+            {DOCS.map((name, i) => {
+              const src = SOURCES[i];
+              const read = elapsed >= readAt(i);
+              const verified = phase >= 3 && elapsed >= verifiedAt(i);
+              return (
+                <li key={name} className={cn("flex items-center gap-2.5 text-sm transition-colors duration-300", read ? "text-ink" : "text-muted")}>
+                  <span className="size-2 shrink-0 rounded-full" style={{ background: src.color }} />
+                  <span className="min-w-0 flex-1 truncate">{name}</span>
+                  {verified ? (
+                    <ShieldCheck key="v" className="ps-ai-pop size-4 shrink-0 text-gold-text" />
+                  ) : read ? (
+                    <Check key="r" className="ps-ai-pop size-4 shrink-0" strokeWidth={3} style={{ color: src.color }} />
+                  ) : (
+                    <span className="size-4 shrink-0" />
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
 
 function Radar({ phase, sales }: { phase: number; sales: number }) {
   // Sale dots at stable spots inside the rings (no randomness between renders).
@@ -415,7 +525,7 @@ function SourceTag({ kind, onDark = false }: { kind: keyof typeof TAG; onDark?: 
   const t = TAG[kind];
   // On the ink block, outlined and ink tags switch to white so they stay visible.
   const cls = onDark && kind !== "Provider" ? (kind === "News" ? "border border-white/60 text-white" : "bg-white text-ink") : t.cls;
-  return <span className={cn("inline-block shrink-0 px-1.5 py-0.5 text-[9px] font-bold uppercase leading-none tracking-[0.14em]", cls)}>{t.label}</span>;
+  return <span className={cn("inline-block shrink-0 px-1.5 py-0.5 text-[11px] font-bold uppercase leading-none tracking-[0.06em]", cls)}>{t.label}</span>;
 }
 
 /** Everything the report was checked against, each with its kind of source. */
@@ -439,6 +549,8 @@ function Chevron({ className }: { className?: string }) {
 }
 
 function Report({
+  s,
+  onClose,
   suburb,
   home,
   focus,
@@ -448,6 +560,8 @@ function Report({
   sales,
   onAgain,
 }: {
+  s: AppState;
+  onClose: () => void;
   suburb: string;
   home: string;
   focus: string[];
@@ -462,13 +576,21 @@ function Report({
   const [price, ...rest] = stats;
   const topicName = (id?: string) => topics.find((t) => t.id === id)?.short ?? "Your area";
   const asRole = role ? `${/^[aeiou]/i.test(role) ? "An" : "A"} ${role.toLowerCase()}` : "";
+  const f = personalFigures(s, price?.value ?? "", rest[0]?.value ?? "");
+  const name = tidy(firstName(s));
+  const photo = s.photos.find((x) => x.src)?.src ?? null;
   const nameSize = suburb.length <= 9 ? "text-6xl sm:text-7xl" : suburb.length <= 14 ? "text-5xl sm:text-6xl" : "text-4xl sm:text-5xl";
 
   return (
-    <article className="ps-report-in overflow-hidden rounded-[var(--radius)] bg-[#FBFAF7] shadow-[0_0_0_1px_var(--line)]">
+    <article className="ps-report-in overflow-hidden rounded-[var(--radius)] bg-[#FBFAF7] shadow-[0_0_0_1px_var(--line)] [-webkit-print-color-adjust:exact] [print-color-adjust:exact]">
       {/* Cover: the suburb, big, like the booklet. */}
       <header className="relative overflow-hidden bg-[#ECE9E4] px-6 pb-7 pt-5 sm:px-8">
         <Chevron className="pointer-events-none absolute -bottom-12 -right-6 w-28 sm:w-36" />
+        {/* Their own photo on the cover (owner: personal = wow). */}
+        {photo ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={photo} alt="Your home" className="ps-ai-in absolute right-8 top-16 hidden h-44 w-36 border-b-4 border-gold object-cover sm:block lg:h-52 lg:w-44" />
+        ) : null}
         <div className="relative flex items-center justify-between gap-3" style={d()}>
           <p className="ps-ai-in flex items-center gap-2 text-xs font-semibold">
             <span className="inline-flex items-center gap-1 bg-gold px-2 py-0.5 text-ink">
@@ -476,16 +598,19 @@ function Report({
             </span>
             <span className="text-muted">by Propsights AI</span>
           </p>
-          <button type="button" className={cn(btnOutline("sm"), "shrink-0 bg-white/70")} onClick={onAgain}>
+          <button type="button" className={cn(btnOutline("sm"), "shrink-0 bg-white/70 print:hidden")} onClick={onAgain}>
             <RotateCcw aria-hidden="true" className="size-4" />
             Run again
           </button>
         </div>
 
         <div className="ps-ai-in relative" style={d()}>
-          <p className="mt-6 text-[11px] font-bold uppercase tracking-[0.2em] text-gold-text">Your suburb this quarter</p>
+          <p className="mt-6 text-sm font-semibold text-gold-text">
+            {name !== "there" ? `Prepared for ${name}` : "Your suburb this quarter"}
+          </p>
           <h2 className={cn("mt-1 font-sans font-black leading-[0.95] tracking-[-0.04em] text-ink", nameSize)}>{suburb}</h2>
-          <p className="mt-2 text-xs font-bold uppercase tracking-[0.12em] text-ink">
+          <p className="mt-2 text-sm font-semibold text-ink">
+            {s.property?.street ? `${tidy(s.property.street)} · ` : ""}
             {home}
             {asRole ? ` · ${asRole}` : ""}
           </p>
@@ -493,45 +618,49 @@ function Report({
         </div>
 
         <div className="ps-ai-in relative mt-4 flex flex-wrap items-end justify-between gap-5" style={d()}>
-          <p className="max-w-[22rem] font-display text-xl italic leading-snug text-ink sm:text-2xl">
+          <p className="max-w-[22rem] font-display text-xl leading-snug text-ink sm:text-2xl">
             {insights[0]?.title ?? `Your ${suburb} report`}
           </p>
           {price ? (
-            <div className="bg-gold px-4 py-3 text-ink sm:mr-32">
+            <div className={cn("bg-gold px-4 py-3 text-ink", photo ? "sm:mr-48 lg:mr-56" : "sm:mr-32")}>
               <p className="text-2xl font-black tabular-nums tracking-tight sm:text-3xl">
                 <CountUp value={price.value} />
               </p>
-              <p className="text-[10px] font-bold uppercase tracking-[0.14em]">{price.label}</p>
+              <p className="text-[13px] font-semibold">{price.label}</p>
             </div>
           ) : null}
         </div>
       </header>
 
       <div className="space-y-8 px-6 py-7 sm:px-8">
+        <PersonalSummary s={s} f={f} suburb={suburb} home={home} d={d} />
+
         {/* At a glance */}
         <section>
-          <p className="ps-ai-in text-[11px] font-bold uppercase tracking-[0.2em] text-gold-text" style={d()}>
+          <p className="ps-ai-in text-sm font-semibold text-gold-text" style={d()}>
             This quarter at a glance
           </p>
           <dl className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
             {rest.map((st) => (
               <div key={st.label} className="ps-ai-in border-l-4 border-gold bg-[#F6F4F0] px-4 py-3" style={d()}>
-                <dt className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted">{st.label}</dt>
+                <dt className="text-[13px] font-semibold text-muted">{st.label}</dt>
                 <dd className="mt-1 text-2xl font-black tabular-nums tracking-tight text-ink">
                   <CountUp value={st.value} />
                 </dd>
-                <dd className="text-xs text-muted">{st.change}</dd>
+                <dd className="text-sm text-body">{st.change}</dd>
               </div>
             ))}
           </dl>
-          <p className="ps-ai-in mt-2 text-xs text-muted" style={d()}>
+          <p className="ps-ai-in mt-2 text-sm text-body" style={d()}>
             Written on {listText(focus)}, the topics you chose.
           </p>
         </section>
 
+        <YouVsSuburb f={f} suburb={suburb} d={d} />
+
         {/* The important numbers, charted (demo data). */}
         <section className="ps-ai-in" style={d()}>
-          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-gold-text">The trend</p>
+          <p className="text-sm font-semibold text-gold-text">The trend</p>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             {price ? <PriceBars value={price.value} /> : null}
             {rest[0] ? <RentLine value={rest[0].value} /> : null}
@@ -542,20 +671,20 @@ function Report({
         {/* What it could mean: numbered cards on ink, like the booklet's outlook page. */}
         {insights.length ? (
           <section className="ps-ai-in -mx-6 bg-ink px-6 py-7 text-white sm:-mx-8 sm:px-8" style={d()}>
-            <p className="flex flex-wrap items-center gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-gold">
+            <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-gold">
               What it could mean for you
-              <span className="bg-gold px-1.5 py-0.5 text-[9px] tracking-[0.12em] text-ink">AI interpretation · not advice</span>
+              <span className="bg-gold px-1.5 py-0.5 text-xs font-semibold text-ink">AI interpretation · not advice</span>
             </p>
             <ol className="mt-4 grid gap-3 sm:grid-cols-2">
               {insights.map((x, k) => (
                 <li key={x.title} className={cn("border-l-4 border-gold bg-white/[0.06] px-4 py-4", insights.length === 3 && k === 0 && "sm:col-span-2")}>
                   <p className="flex items-center justify-between gap-3">
                     <span className="text-3xl font-black tabular-nums leading-none text-gold">{String(k + 1).padStart(2, "0")}</span>
-                    <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-white/60">{topicName(x.topic)}</span>
+                    <span className="text-[13px] font-semibold text-white/80">{topicName(x.topic)}</span>
                   </p>
                   <h3 className="mt-3 font-sans text-base font-bold tracking-normal text-white">{x.title}</h3>
-                  <p className="mt-1 font-display text-[15px] leading-relaxed text-white/80">{x.text}</p>
-                  <p className="mt-3 flex items-center gap-2 text-[11px] text-white/60">
+                  <p className="mt-1 text-base leading-relaxed text-white/90">{x.text}</p>
+                  <p className="mt-3 flex items-center gap-2 text-sm text-white/80">
                     <SourceTag onDark kind={(x.source.kind in TAG ? x.source.kind : "News") as keyof typeof TAG} />
                     <span>{x.source.name}</span>
                   </p>
@@ -564,6 +693,9 @@ function Report({
             </ol>
           </section>
         ) : null}
+
+        <BuiltFromYou s={s} d={d} />
+        <NextMoves s={s} f={f} d={d} />
 
         {/* What the evidence says: every source, tagged by kind, ticked. */}
         <section className="ps-ai-in bg-[#E2DDD5] px-5 py-5" style={d()}>
@@ -581,9 +713,11 @@ function Report({
             ))}
           </ul>
         </section>
+
+        <ReportEnding s={s} onClose={onClose} d={d} />
       </div>
 
-      <footer className="flex items-center justify-between gap-3 border-t border-line px-6 py-3 text-[11px] text-muted sm:px-8">
+      <footer className="flex items-center justify-between gap-3 border-t border-line px-6 py-3 text-sm text-muted sm:px-8">
         <span>Propsights · Your area report</span>
         <span>Demo figures. Not financial advice.</span>
       </footer>
@@ -601,10 +735,10 @@ const money = (n: number) => (n >= 1e6 ? "$" + (n / 1e6).toFixed(2) + "M" : "$" 
 function ChartCard({ kicker, title, rows, children, className }: { kicker: string; title: string; rows: [string, string][]; children: React.ReactNode; className?: string }) {
   return (
     <figure className={cn("bg-[#F6F4F0] px-4 pb-3 pt-4", className)}>
-      <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-gold-text">{kicker}</p>
+      <p className="text-[13px] font-semibold text-gold-text">{kicker}</p>
       <figcaption className="mt-0.5 font-sans text-sm font-bold text-ink">{title}</figcaption>
       <div className="mt-3">{children}</div>
-      <p className="mt-2 text-[10px] text-muted">Demo data</p>
+      <p className="mt-2 text-xs text-muted">Demo data</p>
       <table className="sr-only">
         <tbody>
           {rows.map(([k, v]) => (
@@ -644,11 +778,11 @@ function PriceBars({ value }: { value: string }) {
                 fill={last ? "var(--gold)" : "var(--ink)"}
                 opacity={hover === null || hover === k ? 1 : 0.45}
               />
-              <text x={x + bw / 2} y={H - 4} textAnchor="middle" className="fill-[var(--muted)] text-[9px]">{QUARTERS[k]}</text>
+              <text x={x + bw / 2} y={H - 4} textAnchor="middle" className="fill-[var(--muted)] text-[11px]">{QUARTERS[k]}</text>
             </g>
           );
         })}
-        <text x={shown * (bw + gap) + bw / 2} y={y(data[shown]) - 5} textAnchor="middle" className="fill-[var(--ink)] text-[10px] font-bold">{money(data[shown])}</text>
+        <text x={shown * (bw + gap) + bw / 2} y={y(data[shown]) - 5} textAnchor="middle" className="fill-[var(--ink)] text-[12px] font-bold">{money(data[shown])}</text>
       </svg>
     </ChartCard>
   );
@@ -672,11 +806,11 @@ function RentLine({ value }: { value: string }) {
         <polyline className="ps-line-draw" pathLength={1} points={pts} fill="none" stroke="var(--gold)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
         {hover !== null ? <line x1={x(hover)} x2={x(hover)} y1={top - 6} y2={base} stroke="var(--ink)" strokeOpacity="0.25" /> : null}
         <circle cx={x(shown)} cy={y(data[shown])} r="4.5" fill="var(--gold)" stroke="#F6F4F0" strokeWidth="2" />
-        <text x={x(shown)} y={y(data[shown]) - 9} textAnchor={shown === data.length - 1 ? "end" : "middle"} className="fill-[var(--ink)] text-[10px] font-bold">{money(data[shown])}/wk</text>
+        <text x={x(shown)} y={y(data[shown]) - 9} textAnchor={shown === data.length - 1 ? "end" : "middle"} className="fill-[var(--ink)] text-[12px] font-bold">{money(data[shown])}/wk</text>
         {data.map((_, k) => (
           <g key={k} onMouseEnter={() => setHover(k)}>
             <rect x={x(k) - (W - 2 * padX) / 8} y={0} width={(W - 2 * padX) / 4} height={H} fill="transparent" />
-            <text x={x(k)} y={H - 4} textAnchor="middle" className="fill-[var(--muted)] text-[9px]">{QUARTERS[k]}</text>
+            <text x={x(k)} y={H - 4} textAnchor="middle" className="fill-[var(--muted)] text-[11px]">{QUARTERS[k]}</text>
           </g>
         ))}
       </svg>

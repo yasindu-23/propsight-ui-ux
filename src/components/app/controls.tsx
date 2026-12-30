@@ -3,7 +3,7 @@
 import { Check, ChevronDown, Minus, Plus } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { cn, focusRing, label as labelCls, select } from "@/lib/ui";
+import { cn, focusRing, label as labelCls } from "@/lib/ui";
 
 /**
  * Selectable card. Radio (single choice) or checkbox (many).
@@ -44,11 +44,11 @@ export function ChoiceCard({
       disabled={disabled}
       onClick={onToggle}
       className={cn(
-        "ps-press flex w-full items-center rounded-[var(--radius)] border bg-white text-left",
+        "ps-press flex w-full items-center rounded-[var(--radius)] border text-left",
         large ? "gap-4 px-5 py-6" : compact ? "gap-3 px-3.5 py-2" : "gap-3.5 px-4 py-3.5",
         focusRing,
         // Selected = peach fill + gold tick, no orange border (owner). The border stays grey either way.
-        checked ? "border-line bg-peach/70" : "border-line hover:border-rule",
+        checked ? "border-line bg-peach/70" : "border-line bg-white hover:border-rule",
         disabled && "cursor-not-allowed opacity-50 hover:border-line",
         className,
       )}
@@ -150,6 +150,7 @@ export function Stepper({ label, value, onChange, min = 0, max = 20 }: { label: 
   );
 }
 
+/** Labelled single choice. Renders the styled Dropdown, so every dropdown in the app looks the same (owner, 19 Dec 2026). */
 export function SelectField({
   label,
   value,
@@ -158,7 +159,6 @@ export function SelectField({
   placeholder,
   optional,
   error,
-  id: idProp,
 }: {
   label: string;
   value: string;
@@ -169,24 +169,7 @@ export function SelectField({
   error?: string;
   id?: string;
 }) {
-  const auto = useId();
-  const id = idProp ?? auto;
-  return (
-    <div>
-      <label htmlFor={id} className={labelCls}>
-        {label} {optional ? <span className="font-normal text-muted">(optional)</span> : null}
-      </label>
-      <select id={id} className={select} value={value} onChange={(e) => onChange(e.target.value)} aria-invalid={error ? true : undefined}>
-        {placeholder !== undefined ? <option value="">{placeholder}</option> : null}
-        {options.map((o) => (
-          <option key={o} value={o}>
-            {o}
-          </option>
-        ))}
-      </select>
-      {error ? <p className="mt-1 text-xs font-medium text-danger">{error}</p> : null}
-    </div>
-  );
+  return <Dropdown label={label} value={value} onChange={onChange} options={options} placeholder={placeholder} optional={optional} error={error} />;
 }
 
 /**
@@ -326,7 +309,7 @@ export function Dropdown({
           }
         }}
         className={cn(
-          "flex w-full items-center gap-2.5 rounded-[var(--radius)] border bg-white text-left",
+          "flex w-full items-center gap-2.5 rounded-[var(--radius)] border text-left",
           compact ? "h-9 px-3 text-sm" : "h-11 px-3.5 text-base sm:text-[15px]",
           "transition-[border-color,box-shadow] hover:border-rule focus-visible:border-rule focus-visible:outline-none",
           open ? "border-rule" : error ? "border-danger" : "border-line",

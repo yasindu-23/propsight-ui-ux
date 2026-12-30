@@ -5,16 +5,11 @@ import {
   BellRing,
   Building,
   Building2,
-  Calculator,
   Check,
-  Ellipsis,
   FileText,
   FolderOpen,
-  Landmark,
   MapPinned,
-  Newspaper,
   Receipt,
-  Share2,
   TrendingUp,
   Wrench,
   Columns2,
@@ -31,13 +26,13 @@ import {
   Store,
   Trees,
   User,
-  Users,
 } from "lucide-react";
 import { ChoiceCard, Dropdown, Stepper, Switch, TextField } from "@/components/app/controls";
 import { useWizard, WizardShell } from "@/components/app/wizard-shell";
-import { addressBook, goals, heardFrom, intentions, propertyTypes, regions } from "@/content/onboarding";
+import { addressBook, goals, intentions, propertyTypes, regions } from "@/content/onboarding";
 import { initials, update, type AppState, type Country, type Intention, type Property } from "@/lib/app-store";
 import { cn, focusRing, label as labelCls } from "@/lib/ui";
+import { ZoneCheck } from "./zone-check";
 
 const intentionIcons: Record<Intention, React.ReactNode> = {
   // Each icon shows what the person does with property, not a generic building.
@@ -49,6 +44,9 @@ const intentionIcons: Record<Intention, React.ReactNode> = {
 };
 
 /* ---------- 1. Set your intention ---------- */
+
+const DIALS = ["AU +61", "US +1", "NZ +64", "UK +44"];
+const dialLabel = (d: string) => DIALS.find((x) => x.endsWith(" " + d)) ?? DIALS[0];
 
 export function StepIntention({ s }: { s: AppState }) {
   const { next } = useWizard(1);
@@ -89,7 +87,7 @@ export function StepIntention({ s }: { s: AppState }) {
 
 /* ---------- 2. What you're after ---------- */
 
-// One icon and a short label per goal: each card fits on one line, so all 8 and the question below
+// One icon and a short label per goal: each card fits on one line, so all 8
 // fit on one screen with no scrolling. The saved value stays the full goal text.
 const goalUI: Record<string, { label: string; icon: React.ReactNode }> = {
   "Collect and organise expenses": { label: "Track expenses", icon: <Receipt aria-hidden="true" className="size-5" /> },
@@ -102,20 +100,9 @@ const goalUI: Record<string, { label: string; icon: React.ReactNode }> = {
   "Work with my agent or manager": { label: "Work with my agent", icon: <Handshake aria-hidden="true" className="size-5" /> },
 };
 
-const heardIcons: Record<string, React.ReactNode> = {
-  "Google search": <Search aria-hidden="true" className="size-4" />,
-  "Social media": <Share2 aria-hidden="true" className="size-4" />,
-  "A friend or family member": <Users aria-hidden="true" className="size-4" />,
-  "My accountant": <Calculator aria-hidden="true" className="size-4" />,
-  "My mortgage broker": <Landmark aria-hidden="true" className="size-4" />,
-  "News or podcast": <Newspaper aria-hidden="true" className="size-4" />,
-  Other: <Ellipsis aria-hidden="true" className="size-4" />,
-};
-
 export function StepGoals({ s }: { s: AppState }) {
   const { next } = useWizard(2);
   const [picked, setPicked] = useState<string[]>(s.goals);
-  const [source, setSource] = useState(s.heardFrom);
   const [error, setError] = useState("");
 
   const toggle = (g: string) => {
@@ -128,14 +115,14 @@ export function StepGoals({ s }: { s: AppState }) {
       n={2}
       error={error}
       onContinue={() => {
-        if (!picked.length) return setError("Pick at least one thing you'd like help with.");
-        update({ goals: picked, heardFrom: source });
+        if (!picked.length) return setError("Pick at least one thing, or press Add later.");
+        update({ goals: picked });
         next();
       }}
     >
       <fieldset>
         <legend className="sr-only">What do you want Propsights to do for you?</legend>
-        {/* Compact cards so all 8 goals and the question below fit on one screen, no scrolling. */}
+        {/* Compact cards so all 8 goals fit on one screen, no scrolling. */}
         <div className="grid gap-2 sm:grid-cols-2">
           {goals.map((g) => (
             <ChoiceCard
@@ -151,11 +138,6 @@ export function StepGoals({ s }: { s: AppState }) {
           ))}
         </div>
       </fieldset>
-
-      {/* Full width, so it lines up with the card grid above. */}
-      <div className="mt-4">
-        <Dropdown label="How did you hear about us?" optional value={source} onChange={setSource} options={heardFrom} icons={heardIcons} />
-      </div>
     </WizardShell>
   );
 }
@@ -277,7 +259,7 @@ export function StepProperty({ s }: { s: AppState }) {
               aria-autocomplete="list"
               aria-activedescendant={open && results[active] ? `addr-${active}` : undefined}
               autoComplete="off"
-              placeholder="Start typing, e.g. 25 Military Road…"
+              placeholder={p.country === "AU" ? "Start typing, e.g. 25 Military Road…" : "Start typing, e.g. 48 Elm Street…"}
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
@@ -356,6 +338,9 @@ export function StepProperty({ s }: { s: AppState }) {
           />
         </div>
 
+        {/* Owner: US properties can be checked for flood and other danger zones, right after the address. */}
+        {p.country === "US" ? <ZoneCheck key={`${p.street}|${p.suburb}|${p.state}|${p.postcode}`} p={p} /> : null}
+
         <fieldset>
           <legend className={labelCls}>Property type</legend>
           <div role="radiogroup" aria-label="Property type" className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
@@ -369,9 +354,9 @@ export function StepProperty({ s }: { s: AppState }) {
                   aria-checked={on}
                   onClick={() => set("type", t)}
                   className={cn(
-                    "ps-press flex h-12 items-center gap-2.5 rounded-[var(--radius)] border bg-white px-3 text-[15px]",
+                    "ps-press flex h-12 items-center gap-2.5 rounded-[var(--radius)] border px-3 text-[15px]",
                     focusRing,
-                    on ? "border-line bg-peach/70 text-ink" : "border-line text-ink hover:border-rule",
+                    on ? "border-line bg-peach/70 text-ink" : "border-line bg-white text-ink hover:border-rule",
                   )}
                 >
                   {/* Owner: the icon turns orange when picked; every other icon stays ink. */}
@@ -484,17 +469,9 @@ export function StepProfile({ s }: { s: AppState }) {
             Mobile <span className="font-normal text-muted">(optional)</span>
           </label>
           <div className="flex gap-2">
-            <select
-              aria-label="Country code"
-              value={dial}
-              onChange={(e) => setDial(e.target.value)}
-              className="h-11 w-[104px] shrink-0 rounded-[var(--radius)] border border-line bg-white px-3 text-base sm:text-[15px] focus-visible:border-rule focus-visible:outline-none"
-            >
-              <option value="+61">AU +61</option>
-              <option value="+1">US +1</option>
-              <option value="+64">NZ +64</option>
-              <option value="+44">UK +44</option>
-            </select>
+            <div className="w-[120px] shrink-0">
+              <Dropdown label="Country code" hideLabel value={dialLabel(dial)} options={DIALS} onChange={(v) => setDial(v.split(" ")[1])} />
+            </div>
             <input
               id="phone"
               type="tel"

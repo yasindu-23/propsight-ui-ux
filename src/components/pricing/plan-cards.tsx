@@ -24,7 +24,7 @@ export function PlanCards() {
             aria-checked={billing === b}
             onClick={() => setBilling(b)}
             className={cn(
-              "h-11 rounded-full px-5 text-sm font-semibold transition-[background-color,color] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold",
+              "h-11 rounded-[var(--radius)] px-5 text-sm font-semibold transition-[background-color,color] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold",
               billing === b ? "bg-ink text-white" : "text-muted hover:text-ink",
             )}
           >

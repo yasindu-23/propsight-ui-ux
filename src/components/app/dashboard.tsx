@@ -1,19 +1,37 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { ArrowRight, Building2, Check, Circle, ListTodo, ShieldCheck, Sparkles, Wrench } from "lucide-react";
+import { Building2, Check, ChevronRight, ListTodo, Plus, ShieldCheck, Wrench } from "lucide-react";
 import { Chip } from "@/components/app/controls";
 import { TOTAL_STEPS, steps } from "@/content/onboarding";
-import { addressLine, firstName, formatDate, formatMoney, update, type AppState } from "@/lib/app-store";
-import { btnGold, btnInk, btnOutline, cn, focusRing, panel, textarea } from "@/lib/ui";
-import { AppShell, PROPERTY_ID } from "./app-shell";
+import { MAIN_PROPERTY, allProperties, firstName, formatDate, formatMoney, getProperty, ofProperty, update, type AppState } from "@/lib/app-store";
+import { levelOf, nextUnlock, sectionHref, unlockProgress } from "@/lib/unlocks";
+import { btnGold, btnOutline, cn, focusRing, panel } from "@/lib/ui";
+import { AppShell } from "./app-shell";
 import { DashboardSkeleton } from "./skeletons";
+import { tidy } from "./steps/report-personal";
+import { WelcomeDialog } from "./welcome-dialog";
+
+/*
+ * Dashboard (owner, 19 Dec 2026): clean, glance-first, nothing repeated.
+ * Staging showed "connect an account" in four places (banner, header pill, checklist, side card) and the AI in two.
+ * Here every idea has one home:
+ *   - what needs you          → "Needs your attention" (tasks, repairs and renewals together, soonest first)
+ *   - how you're doing        → four numbers at the top (compliance risk lives in its number, not a second card)
+ *   - what to do next         → "Your next step" (setup, then the action that unlocks the next features)
+ *   - your properties         → one list with Add property
+ * The AI is the chat button (bottom right); alerts are the bell; plans are in the sidebar footer.
+ */
 
 export function Dashboard() {
   return (
     <AppShell title="Dashboard" skeleton={<DashboardSkeleton />}>
-      {(s) => <DashboardBody s={s} />}
+      {(s) => (
+        <>
+          <DashboardBody s={s} />
+          {s.reportSeen && s.intro !== "done" ? <WelcomeDialog s={s} /> : null}
+        </>
+      )}
     </AppShell>
   );
 }
@@ -23,13 +41,17 @@ function greeting() {
   return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
 }
 
-type Attention = { id: string; kind: "Task" | "Repair" | "Safety check"; title: string; meta: string; date: string; taskId?: string };
+type Attention = { id: string; kind: "Task" | "Repair" | "Safety check"; title: string; meta: string; date: string; taskId?: string; propertyId: string };
+
+const pid = (x: { propertyId?: string }) => x.propertyId ?? MAIN_PROPERTY;
 
 export function attentionItems(s: AppState): Attention[] {
   const items: Attention[] = [
-    ...s.issues.map((i) => ({ id: i.id, kind: "Repair" as const, title: i.title, meta: "Open repair", date: "" })),
-    ...s.tasks.filter((t) => !t.done).map((t) => ({ id: t.id, kind: "Task" as const, title: t.title, meta: t.due ? `Due ${formatDate(t.due)}` : t.category, date: t.due, taskId: t.id })),
-    ...s.compliance.map((c) => ({ id: c.id, kind: "Safety check" as const, title: c.title, meta: c.renews ? `Renews ${formatDate(c.renews)}` : c.kind, date: c.renews })),
+    ...s.issues.map((i) => ({ id: i.id, kind: "Repair" as const, title: i.title, meta: "Open repair", date: "", propertyId: pid(i) })),
+    ...s.tasks
+      .filter((t) => !t.done)
+      .map((t) => ({ id: t.id, kind: "Task" as const, title: t.title, meta: t.due ? `Due ${formatDate(t.due)}` : t.category, date: t.due, taskId: t.id, propertyId: pid(t) })),
+    ...s.compliance.map((c) => ({ id: c.id, kind: "Safety check" as const, title: c.title, meta: c.renews ? `Renews ${formatDate(c.renews)}` : c.kind, date: c.renews, propertyId: pid(c) })),
   ];
   // Undated repairs first, then soonest date.
   return items.sort((a, b) => (a.date || "0000").localeCompare(b.date || "0000"));
@@ -41,66 +63,67 @@ const kindIcon = {
   "Safety check": <ShieldCheck aria-hidden="true" className="size-4" />,
 };
 
+const isoIn = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+
+function risk(s: AppState) {
+  const today = isoIn(0);
+  const overdue = s.compliance.filter((c) => c.renews && c.renews < today).length;
+  const soon = s.compliance.filter((c) => c.renews && c.renews >= today && c.renews <= isoIn(30)).length;
+  if (overdue) return { value: "High", note: `${overdue} overdue`, tone: "danger" as const };
+  if (soon) return { value: "Medium", note: `${soon} renew within 30 days`, tone: "gold" as const };
+  return { value: "Low", note: s.compliance.length ? "Everything up to date" : "No checks recorded yet", tone: "neutral" as const };
+}
+
 function DashboardBody({ s }: { s: AppState }) {
-  const p = s.property;
+  const props = allProperties(s);
   const items = attentionItems(s);
-  const nextRenewal = s.compliance.map((c) => c.renews).filter(Boolean).sort()[0];
-  const nextTask = s.tasks.filter((t) => !t.done && t.due).sort((a, b) => a.due.localeCompare(b.due))[0];
+  const r = risk(s);
+  const country = props[0]?.country ?? "AU";
+  const total = props.reduce((n, p) => n + (p.value ?? 0), 0);
+  const many = props.length > 1;
 
   return (
     <div className="space-y-6">
-      {!s.setupDone ? (
-        <div className={"flex flex-col gap-4 rounded-[1rem] border border-gold bg-peach/30 p-5 sm:flex-row sm:items-center"}>
-          <div className="flex-1">
-            <p className="font-semibold">Finish setting up</p>
-            <p className="text-[15px] text-body">
-              You stopped at step {s.step} of {TOTAL_STEPS}: {steps[s.step - 1].title.toLowerCase()}. It takes a few minutes.
-            </p>
-          </div>
-          <Link href={`/onboarding/${s.step}`} className={btnGold("md")}>
-            Continue setup
-          </Link>
-        </div>
-      ) : null}
-
       <div>
-        <p className="font-display text-[clamp(1.6rem,3vw,2.1rem)] font-semibold leading-tight text-ink">
-          {greeting()}, {firstName(s)}.
+        <p className="font-display text-[clamp(1.6rem,3vw,2.1rem)] font-normal leading-tight text-ink">
+          {greeting()}, {tidy(firstName(s))}.
         </p>
-        <p className="mt-1 text-[15px] text-muted">
+        <p className="mt-1 text-[15px] text-body">
           {items.length ? `${items.length} ${items.length === 1 ? "thing needs" : "things need"} your attention.` : "Nothing needs you right now."}
         </p>
       </div>
 
+      <NextStep s={s} />
+
       <section aria-label="Key numbers" className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        <Kpi label="Property value" value={p ? formatMoney(p.value, p.country) : "–"} note={p?.value != null ? "Your estimate" : "Add your estimate on the property"} />
-        <Kpi label="Open tasks" value={String(s.tasks.filter((t) => !t.done).length)} note={nextTask ? `Next due ${formatDate(nextTask.due)}` : "None due"} />
-        <Kpi label="Open repairs" value={String(s.issues.length)} note={s.issues[0]?.title ?? "No repairs logged"} />
-        <Kpi label="Safety checks" value={String(s.compliance.length)} note={nextRenewal ? `Next renewal ${formatDate(nextRenewal)}` : "None recorded yet"} />
+        <Kpi label={many ? "Portfolio value" : "Property value"} value={props.length ? formatMoney(total, country) : "–"} note={props.length ? `${props.length} ${props.length === 1 ? "property" : "properties"} · your estimate` : "Add a property"} />
+        <Kpi label="Needs you" value={String(items.filter((i) => i.kind !== "Safety check").length)} note={`${s.tasks.filter((t) => !t.done).length} tasks · ${s.issues.length} repairs`} />
+        <Kpi label="Compliance risk" value={r.value} note={r.note} />
+        <Kpi label="Net monthly income" value="–" note="Add income or connect an app" />
       </section>
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="space-y-6">
-          <section aria-labelledby="attn-h" className={panel}>
-            <div className="flex items-center justify-between border-b border-line px-5 py-4">
-              <h2 id="attn-h" className="text-xl">
-                Needs your attention
-              </h2>
-              {p ? (
-                <Link href={`/properties/${PROPERTY_ID}`} className="text-sm font-semibold text-gold-text underline-offset-4 hover:underline">
-                  View property
-                </Link>
-              ) : null}
-            </div>
-            {items.length ? (
-              <ul className="divide-y divide-line">
-                {items.map((i) => (
+        <section aria-labelledby="attn-h" className={cn(panel, "self-start")}>
+          <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
+            <h2 id="attn-h" className="text-xl font-medium">
+              Needs your attention
+            </h2>
+            <Link href="/tasks" className="text-sm font-medium text-gold-text underline-offset-4 hover:underline">
+              All tasks
+            </Link>
+          </div>
+          {items.length ? (
+            <ul className="divide-y divide-line">
+              {items.slice(0, 8).map((i) => {
+                const prop = getProperty(s, i.propertyId);
+                return (
                   <li key={i.id} className="flex items-center gap-3 px-5 py-3.5">
-                    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-card text-gold-text">{kindIcon[i.kind]}</span>
+                    <span className="flex size-9 shrink-0 items-center justify-center rounded-[var(--radius)] bg-peach text-gold-text">{kindIcon[i.kind]}</span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[15px] font-semibold">{i.title}</span>
-                      <span className="block text-sm text-muted">
+                      <span className="block truncate text-[15px] font-medium">{i.title}</span>
+                      <span className="block truncate text-sm text-body">
                         {i.kind} · {i.meta}
+                        {many && prop ? ` · ${tidy(prop.street)}` : ""}
                       </span>
                     </span>
                     {i.taskId ? (
@@ -111,55 +134,29 @@ function DashboardBody({ s }: { s: AppState }) {
                       >
                         <Check aria-hidden="true" className="size-4" /> Done<span className="sr-only">: {i.title}</span>
                       </button>
-                    ) : null}
+                    ) : (
+                      <Link
+                        href={sectionHref(i.propertyId, i.kind === "Repair" ? "maintenance" : "compliance")}
+                        className={cn("flex size-9 items-center justify-center rounded-full text-muted hover:bg-card hover:text-ink", focusRing)}
+                        aria-label={`Open ${i.title}`}
+                      >
+                        <ChevronRight aria-hidden="true" className="size-5" />
+                      </Link>
+                    )}
                   </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="px-5 py-8 text-center text-[15px] text-muted">You&apos;re up to date. New tasks, repairs and renewals will show here.</p>
-            )}
-          </section>
-
-          {p ? (
-            <section aria-labelledby="prop-h" className={cn(panel, "flex flex-col overflow-hidden sm:flex-row")}>
-              <div className="flex aspect-[16/9] items-center justify-center bg-card sm:aspect-auto sm:w-56">
-                {s.photos[0]?.src ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={s.photos[0].src} alt={`Photo of ${p.street}`} className="size-full object-cover" />
-                ) : (
-                  <Building2 aria-hidden="true" className="size-10 text-rule" />
-                )}
-              </div>
-              <div className="flex-1 p-5">
-                <h2 id="prop-h" className="text-xl">
-                  {p.street}
-                </h2>
-                <p className="text-[15px] text-muted">
-                  {p.suburb} {p.state} {p.postcode}
-                </p>
-                <p className="mt-3 text-[15px]">
-                  {p.type} · {p.beds} bed · {p.baths} bath · {p.cars} car
-                </p>
-                <Link href={`/properties/${PROPERTY_ID}`} className={cn(btnInk("sm"), "mt-4")}>
-                  Open property <ArrowRight aria-hidden="true" className="ps-arrow size-4" />
-                </Link>
-              </div>
-            </section>
+                );
+              })}
+            </ul>
           ) : (
-            <section className={cn(panel, "p-8 text-center")}>
-              <Building2 aria-hidden="true" className="mx-auto size-10 text-rule" />
-              <h2 className="mt-3 text-xl">No property yet</h2>
-              <p className="mt-1 text-[15px] text-muted">Add your first property to see its tasks, records and area news.</p>
-              <Link href="/onboarding/3" className={cn(btnOutline("md"), "mt-4")}>
-                Add your property
-              </Link>
-            </section>
+            <div className="px-5 py-10 text-center">
+              <Check aria-hidden="true" className="mx-auto size-8 text-gold-text" />
+              <p className="mt-2 text-[15px] text-body">You&apos;re up to date. New tasks, repairs and renewals will show here.</p>
+            </div>
           )}
-        </div>
+        </section>
 
         <div className="space-y-6">
-          <Checklist s={s} />
-          <AskBox s={s} gold={s.setupDone} />
+          <Properties s={s} />
           <TrialCard />
         </div>
       </div>
@@ -167,12 +164,100 @@ function DashboardBody({ s }: { s: AppState }) {
   );
 }
 
+/*
+ * One card for "what next": first finishing setup, then the single action that unlocks the next features
+ * (goal-gradient + Zeigarnik: a visible level and one clear step). Gold button only here, so it's the one CTA.
+ */
+function NextStep({ s }: { s: AppState }) {
+  const props = allProperties(s);
+  const next = nextUnlock(s, `/properties/${s.activePropertyId || props[0]?.id || MAIN_PROPERTY}`);
+  if (!next) return null;
+  const { open, total } = unlockProgress(s);
+  const level = levelOf(s);
+  const setup = !s.setupDone;
+  return (
+    <section aria-labelledby="next-h" className={cn(panel, "overflow-hidden")}>
+      <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:p-6">
+        <div className="min-w-0 flex-1">
+          <h2 id="next-h" className="text-xl font-medium">
+            {setup ? `Finish setting up: step ${Math.min(s.step, TOTAL_STEPS)} of ${TOTAL_STEPS}` : next.action}
+          </h2>
+          <p className="mt-1 text-[15px] text-body">
+            {setup ? steps[Math.min(s.step, TOTAL_STEPS) - 1].title : `Opens ${next.opens.slice(0, 2).join(" and ")}${next.opens.length > 2 ? " and more" : ""}.`}
+          </p>
+          <div className="mt-3 h-1.5 max-w-xs overflow-hidden rounded-full bg-card" role="progressbar" aria-label={`Level ${level} of 4`} aria-valuemin={0} aria-valuemax={total} aria-valuenow={open}>
+            <div className="h-full rounded-full bg-gold" style={{ width: `${(open / total) * 100}%` }} />
+          </div>
+        </div>
+        <Link href={next.href} className={cn(btnGold("md"), "shrink-0")}>
+          {setup ? "Continue setup" : "Start"}
+        </Link>
+      </div>
+    </section>
+  );
+}
+
+function Properties({ s }: { s: AppState }) {
+  const props = allProperties(s);
+  return (
+    <section aria-labelledby="props-h" className={panel}>
+      <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
+        <h2 id="props-h" className="text-xl font-medium">
+          Your properties
+        </h2>
+        {props.length > 1 ? (
+          <Link href="/properties" className="text-sm font-medium text-gold-text underline-offset-4 hover:underline">
+            See all
+          </Link>
+        ) : null}
+      </div>
+      {props.length ? (
+        <ul className="divide-y divide-line">
+          {props.map((p) => {
+            const photo = ofProperty(s.photos, p.id).find((x) => x.src)?.src;
+            const open = ofProperty(s.tasks, p.id).filter((t) => !t.done).length + ofProperty(s.issues, p.id).length;
+            return (
+              <li key={p.id}>
+                <Link href={`/properties/${p.id}`} className={cn("flex items-center gap-3 px-5 py-3.5 hover:bg-card/60", focusRing)}>
+                  <span className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-[var(--radius)] bg-card">
+                    {photo ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={photo} alt="" className="size-full object-cover" />
+                    ) : (
+                      <Building2 aria-hidden="true" className="size-5 text-rule" />
+                    )}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[15px] font-medium">{tidy(p.street)}</span>
+                    <span className="block truncate text-sm text-body">
+                      {tidy(p.suburb)} · {formatMoney(p.value, p.country)}
+                    </span>
+                  </span>
+                  {open ? <Chip tone="gold">{open} open</Chip> : null}
+                  <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted" />
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="px-5 py-6 text-[15px] text-body">Add your first property to see its records here.</p>
+      )}
+      <div className="border-t border-line px-5 py-3">
+        <Link href="/properties/new" className={cn("inline-flex items-center gap-1.5 text-sm font-medium text-gold-text underline-offset-4 hover:underline", focusRing)}>
+          <Plus aria-hidden="true" className="size-4" /> Add a property
+        </Link>
+      </div>
+    </section>
+  );
+}
+
 /** Phones only (desktop shows this in the sidebar). Framed around keeping what they built, not a hard sell. */
 function TrialCard() {
   return (
     <section aria-label="Your trial" className={cn(panel, "p-5 lg:hidden")}>
-      <p className="font-semibold">Free trial: 14 days left</p>
-      <p className="mt-1 text-sm text-muted">Choose a plan before it ends to keep your records, reminders and area reports going.</p>
+      <p className="font-medium">Free trial: 14 days left</p>
+      <p className="mt-1 text-sm text-body">Choose a plan before it ends to keep your records, reminders and area reports going.</p>
       <Link href="/plans" className={cn(btnOutline("md"), "mt-3 w-full")}>
         See plans
       </Link>
@@ -182,129 +267,12 @@ function TrialCard() {
 
 function Kpi({ label, value, note }: { label: string; value: string; note: string }) {
   return (
-    <div className={cn(panel, "min-w-0 border-l-4 border-l-gold p-4 sm:p-5")}>
-      <p className="text-[13px] font-semibold text-muted sm:text-sm">{label}</p>
-      <p className="mt-1 truncate text-[1.3rem] font-bold leading-tight tracking-tight tabular-nums sm:text-[1.75rem]">{value}</p>
-      <p className="mt-1 truncate text-sm text-muted" title={note}>
+    <div className={cn(panel, "min-w-0 p-4 sm:p-5")}>
+      <p className="text-[13px] font-normal text-body sm:text-sm">{label}</p>
+      <p className="mt-1 truncate text-[1.3rem] font-semibold leading-tight tracking-tight tabular-nums sm:text-[1.75rem]">{value}</p>
+      <p className="mt-1 truncate text-sm text-body" title={note}>
         {note}
       </p>
     </div>
-  );
-}
-
-/** Every item opens the matching setup step, so answers can be changed later (staging's checklist wasn't clickable). */
-export function checklistItems(s: AppState) {
-  return [
-    { label: "Add your property", done: !!s.property, step: 3 },
-    { label: "Build your profile", done: !!s.profile.name, step: 4 },
-    { label: "Invite your accountant", done: s.accountant.invited, step: 5 },
-    { label: "Add documents or photos", done: s.documents.length + s.photos.length > 0, step: 6 },
-    { label: "Turn on area intelligence", done: s.intelligence.on, step: 8 },
-    { label: "Connect an account", done: s.connected.length > 0, step: 7 },
-  ];
-}
-
-function Checklist({ s }: { s: AppState }) {
-  const items = checklistItems(s);
-  const done = items.filter((i) => i.done).length;
-  if (s.checklistHidden || done === items.length) return null;
-  return (
-    <section aria-labelledby="gs-h" className={cn(panel, "p-5")}>
-      <div className="flex items-baseline justify-between">
-        <h2 id="gs-h" className="text-xl">
-          Get more from Propsights
-        </h2>
-        <button type="button" className="text-sm font-semibold text-muted underline-offset-4 hover:text-ink hover:underline" onClick={() => update({ checklistHidden: true })}>
-          Hide
-        </button>
-      </div>
-      <p className="mt-1 text-sm text-muted">
-        {done} of {items.length} done. All optional.
-      </p>
-      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-paper" aria-hidden="true">
-        <div className="h-full rounded-full bg-success" style={{ width: `${(done / items.length) * 100}%` }} />
-      </div>
-      <ul className="mt-4 space-y-1">
-        {items.map((i) => (
-          <li key={i.label}>
-            <Link href={`/onboarding/${i.step}`} className={cn("flex items-center gap-3 rounded-lg px-2 py-2 text-[15px] hover:bg-card", focusRing)}>
-              {i.done ? <Check aria-hidden="true" className="size-4 text-success-text" strokeWidth={3} /> : <Circle aria-hidden="true" className="size-4 text-rule" />}
-              <span className={cn("flex-1", i.done && "text-muted")}>{i.label}</span>
-              <span className="text-xs font-semibold text-gold-text">{i.done ? "Edit" : "Start"}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-const suggestions = ["What needs my attention this week?", "When is my next renewal?", "Summarise my property"];
-
-/** Demo answers built from the user's own records, never invented figures. */
-function answer(q: string, s: AppState) {
-  const p = s.property;
-  const lower = q.toLowerCase();
-  if (lower.includes("renewal")) {
-    const c = [...s.compliance].filter((x) => x.renews).sort((a, b) => a.renews.localeCompare(b.renews))[0];
-    return c ? `Your next renewal is "${c.title}" (${c.kind}) on ${formatDate(c.renews)}.` : "You haven't recorded any renewals yet. Add a safety check to get reminders.";
-  }
-  if (lower.includes("summar")) {
-    if (!p) return "Add a property first and I'll summarise it for you.";
-    return `${addressLine(p)} is a ${p.beds}-bed ${p.type.toLowerCase()}. You've added ${s.documents.length} document(s), ${s.photos.length} photo(s), ${s.tasks.length} task(s), ${s.issues.length} repair(s) and ${s.compliance.length} safety check(s).`;
-  }
-  const items = attentionItems(s);
-  if (!items.length) return "Nothing is waiting on you right now.";
-  return "Here's what needs you: " + items.map((i) => `${i.title} (${i.kind.toLowerCase()}${i.date ? `, ${i.meta.charAt(0).toLowerCase() + i.meta.slice(1)}` : ""})`).join("; ") + ".";
-}
-
-function AskBox({ s, gold }: { s: AppState; gold: boolean }) {
-  const [q, setQ] = useState("");
-  const [a, setA] = useState<{ q: string; text: string } | null>(null);
-  const ask = (text: string) => {
-    if (!text.trim()) return;
-    setA({ q: text.trim(), text: answer(text, s) });
-    setQ("");
-  };
-  return (
-    <section aria-labelledby="ask-h" className={cn(panel, "p-5")}>
-      <h2 id="ask-h" className="flex items-center gap-2 text-xl">
-        <Sparkles aria-hidden="true" className="size-5 text-gold-text" /> Ask Propsights
-      </h2>
-      <p className="mt-1 text-sm text-muted">Answers come from your own property records.</p>
-      <form
-        className="mt-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          ask(q);
-        }}
-      >
-        <label htmlFor="ask" className="sr-only">
-          Your question
-        </label>
-        <textarea id="ask" rows={2} className={cn(textarea, "min-h-0")} placeholder="Ask about your property…" value={q} onChange={(e) => setQ(e.target.value)} />
-        <button type="submit" className={cn(gold ? btnGold("sm") : btnInk("sm"), "mt-2 w-full")}>
-          Ask
-        </button>
-      </form>
-      <div className="mt-3 flex flex-wrap gap-1.5">
-        {suggestions.map((t) => (
-          <button key={t} type="button" onClick={() => ask(t)} className={cn("rounded-full border border-line bg-white px-3 py-1.5 text-left text-xs font-medium text-body hover:border-rule", focusRing)}>
-            {t}
-          </button>
-        ))}
-      </div>
-      <div aria-live="polite">
-        {a ? (
-          <div className="mt-4 rounded-[var(--radius)] bg-card p-4">
-            <p className="text-xs font-semibold text-muted">You asked: {a.q}</p>
-            <p className="mt-1.5 text-[15px] leading-relaxed">{a.text}</p>
-            <p className="mt-2">
-              <Chip tone="gold">From your records</Chip>
-            </p>
-          </div>
-        ) : null}
-      </div>
-    </section>
   );
 }

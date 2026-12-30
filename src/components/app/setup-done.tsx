@@ -25,16 +25,16 @@ export function summary(s: AppState) {
       done: s.documents.length + s.photos.length > 0,
       title: "Documents and photos",
       detail: `${plural(s.documents.length, "document")}, ${plural(s.photos.length, "photo")}`,
-      step: 6,
+      href: "/properties/main/documents",
     },
     {
       done: s.compliance.length + s.tasks.length + s.issues.length > 0,
       title: "Checks, tasks and repairs",
       detail: `${plural(s.compliance.length, "safety check")}, ${plural(s.tasks.length, "task")}, ${plural(s.issues.length, "repair")}`,
-      step: 6,
+      href: "/properties/main",
     },
-    { done: s.intelligence.on, title: "Area intelligence", detail: s.intelligence.on ? `${s.intelligence.frequency} updates on ${plural(s.intelligence.topics.length, "topic")}` : "", step: 8 },
-    { done: s.connected.length > 0, title: "Connected accounts", detail: s.connected.join(", "), step: 7 },
+    { done: s.intelligence.on, title: "Area intelligence", detail: s.intelligence.on ? `${s.intelligence.frequency} updates on ${plural(s.intelligence.topics.length, "topic")}` : "", step: 7 },
+    { done: s.connected.length > 0, title: "Connected accounts", detail: s.connected.join(", "), href: "/integrations" },
   ];
 }
 
@@ -95,7 +95,7 @@ export function SetupDone() {
                 <span className="block text-sm text-muted">{r.done ? r.detail : "Not added yet. You can do this later."}</span>
               </span>
               {!r.done ? (
-                <Link href={`/onboarding/${r.step}`} className="text-sm font-semibold text-gold-text underline-offset-4 hover:underline">
+                <Link href={r.href ?? `/onboarding/${r.step}`} className="text-sm font-semibold text-gold-text underline-offset-4 hover:underline">
                   Add<span className="sr-only"> {r.title.toLowerCase()}</span>
                 </Link>
               ) : null}
