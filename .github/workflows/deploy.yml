@@ -1,0 +1,33 @@
+name: Deploy to Vercel
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Only the newest push needs to go live
+concurrency:
+  group: vercel-production
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: team_CugcHqzB6ImsLkMXGTpwYyTJ
+      VERCEL_PROJECT_ID: prj_uyA0tPvSTkSbPOZiyr3qiMJ4Avhg
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check that the token is set
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "::error::Add a VERCEL_TOKEN secret under Settings > Secrets and variables > Actions"
+            exit 1
+          fi
+      - run: npm install --global vercel@69.11.1
+      - run: vercel deploy --prod --yes
