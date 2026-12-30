@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ArrowRight, Check, Copy, Inbox, Mail, Plus, Star, X } from "lucide-react";
 import { Chip, Switch } from "@/components/app/controls";
 import { Illustration } from "@/components/illustration";
+import { sampleMail, sampleSuburbs } from "@/content/dummy-data";
 import { firstName, formatMoney, inviteLink, type AppState } from "@/lib/app-store";
 import { btnGold, btnOutline, cn, focusRing, input, panel } from "@/lib/ui";
 import { AppShell } from "../app-shell";
@@ -17,14 +18,8 @@ import { PageSkeleton } from "../skeletons";
 
 /* ---------- AI inbox ---------- */
 
-const SAMPLE_MAIL = [
-  { id: "m1", from: "Council rates", subject: "Your rates notice for the next quarter", filed: "Rates", amount: 486 },
-  { id: "m2", from: "Home insurer", subject: "Policy renewal: building and contents", filed: "Insurance", amount: 1320 },
-  { id: "m3", from: "Plumber", subject: "Invoice: bathroom tap repair", filed: "Invoices", amount: 180 },
-];
-
 export function AiInboxPage() {
-  return <AppShell title="AI inbox" skeleton={<PageSkeleton />}>{(s) => <AiInbox s={s} />}</AppShell>;
+  return <AppShell title="AI Inbox" skeleton={<PageSkeleton />}>{(s) => <AiInbox s={s} />}</AppShell>;
 }
 
 function AiInbox({ s }: { s: AppState }) {
@@ -39,8 +34,8 @@ function AiInbox({ s }: { s: AppState }) {
     <div className="space-y-6">
       <section className={cn(panel, "grid items-center gap-6 p-6 sm:p-8 md:grid-cols-[1fr_240px]")}>
         <div>
-          <h2 className="text-2xl">Your own inbox for property mail</h2>
-          <p className="mt-2 max-w-[60ch] text-[15px] text-body">
+          <h2 className="font-display text-2xl">Your own inbox for property mail</h2>
+          <p className="mt-2 max-w-[60ch] text-sm text-muted">
             Forward bills, receipts and notices to one address. Propsights reads each one, files it with your property and adds any due date to your tasks.
           </p>
           <div className="mt-5 flex items-center gap-3">
@@ -53,7 +48,7 @@ function AiInbox({ s }: { s: AppState }) {
       {on ? (
         <>
           <section className={cn(panel, "p-6")} aria-label="Your inbox address">
-            <h3 className="font-sans text-base font-semibold tracking-normal">Your inbox address</h3>
+            <h3 className="text-sm font-semibold">Your inbox address</h3>
             <div className="mt-3 flex flex-col gap-2 sm:flex-row">
               <input readOnly value={address} aria-label="Inbox address" className={cn(input, "bg-card font-semibold sm:max-w-md")} />
               <button
@@ -68,21 +63,21 @@ function AiInbox({ s }: { s: AppState }) {
                 {copied ? "Copied" : "Copy address"}
               </button>
             </div>
-            <p className="mt-2 text-sm text-muted">Demo address: mail sent to it is not received.</p>
+            <p className="mt-2 text-xs text-muted">Demo address: mail sent to it is not received.</p>
           </section>
 
           <section className={panel} aria-label="Recently filed">
             <div className="border-b border-line px-5 py-3.5">
-              <h3 className="font-sans text-base font-semibold tracking-normal">Recently filed (sample)</h3>
+              <h3 className="text-sm font-semibold">Recently filed (sample)</h3>
             </div>
             <ul className="divide-y divide-line px-5">
-              {SAMPLE_MAIL.map((m) => (
+              {sampleMail.map((m) => (
                 <li key={m.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                   <span className="flex min-w-0 items-start gap-3">
                     <Mail aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-gold-text" />
                     <span className="min-w-0">
-                      <span className="block truncate text-[15px] font-semibold">{m.subject}</span>
-                      <span className="text-sm text-body">
+                      <span className="block truncate text-sm font-semibold">{m.subject}</span>
+                      <span className="text-xs text-muted">
                         From {m.from} · {formatMoney(m.amount, country)}
                       </span>
                     </span>
@@ -94,7 +89,7 @@ function AiInbox({ s }: { s: AppState }) {
           </section>
         </>
       ) : (
-        <div className={cn(panel, "flex items-center gap-3 p-5 text-[15px] text-body")}>
+        <div className={cn(panel, "flex items-center gap-3 p-5 text-sm text-muted")}>
           <Inbox aria-hidden="true" className="size-5 text-muted" /> Your inbox is off. Turn it on above to get your address.
         </div>
       )}
@@ -106,15 +101,6 @@ function AiInbox({ s }: { s: AppState }) {
 
 const GOALS = ["Grow my portfolio", "Steady rental income", "Buy my next home", "Pay off my loan sooner"] as const;
 const MATTERS = ["Good schools", "Transport", "Low vacancy", "Price growth", "Rental yield", "Low flood risk"] as const;
-const SUBURBS = [
-  { name: "Brunswick", state: "VIC", median: 1_250_000, growth: 4.8, yield: 3.4, tags: ["Transport", "Price growth", "Good schools"] },
-  { name: "Ipswich", state: "QLD", median: 620_000, growth: 9.1, yield: 4.9, tags: ["Rental yield", "Price growth", "Low vacancy"] },
-  { name: "Parramatta", state: "NSW", median: 1_180_000, growth: 5.2, yield: 3.9, tags: ["Transport", "Low vacancy"] },
-  { name: "Joondalup", state: "WA", median: 840_000, growth: 11.4, yield: 4.4, tags: ["Price growth", "Good schools", "Low flood risk"] },
-  { name: "Glenelg", state: "SA", median: 1_050_000, growth: 6.3, yield: 3.6, tags: ["Low flood risk", "Transport"] },
-  { name: "Hobart", state: "TAS", median: 700_000, growth: 2.1, yield: 4.6, tags: ["Rental yield", "Low vacancy"] },
-];
-
 export function InvestPage() {
   return <AppShell title="Invest" skeleton={<PageSkeleton />}>{() => <Invest />}</AppShell>;
 }
@@ -126,8 +112,8 @@ function Invest() {
   const [watch, setWatch] = useState<string[]>([]);
   const [compare, setCompare] = useState<string[]>([]);
 
-  const score = (sb: (typeof SUBURBS)[number]) => sb.tags.filter((t) => matters.includes(t)).length;
-  const ranked = [...SUBURBS].sort((a, b) => score(b) - score(a) || b.growth - a.growth);
+  const score = (sb: (typeof sampleSuburbs)[number]) => sb.tags.filter((t) => matters.includes(t)).length;
+  const ranked = [...sampleSuburbs].sort((a, b) => score(b) - score(a) || b.growth - a.growth);
   const list = view === "Explore" ? ranked : ranked.filter((sb) => watch.includes(sb.name));
   const toggle = (arr: string[], v: string) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
   const chip = (active: boolean) =>
@@ -147,7 +133,7 @@ function Invest() {
       {view === "Explore" ? (
         <section className={cn(panel, "space-y-5 p-6")} aria-label="Your search">
           <div>
-            <h2 className="font-sans text-base font-semibold tracking-normal">1. Your goal</h2>
+            <h2 className="text-sm font-semibold">1. Your goal</h2>
             <div className="mt-2 flex flex-wrap gap-2">
               {GOALS.map((g) => (
                 <button key={g} type="button" aria-pressed={goal === g} onClick={() => setGoal(goal === g ? null : g)} className={chip(goal === g)}>
@@ -157,7 +143,7 @@ function Invest() {
             </div>
           </div>
           <div>
-            <h2 className="font-sans text-base font-semibold tracking-normal">2. What matters to you</h2>
+            <h2 className="text-sm font-semibold">2. What matters to you</h2>
             <div className="mt-2 flex flex-wrap gap-2">
               {MATTERS.map((m) => (
                 <button key={m} type="button" aria-pressed={matters.includes(m)} onClick={() => setMatters(toggle(matters, m))} className={chip(matters.includes(m))}>
@@ -166,21 +152,21 @@ function Invest() {
               ))}
             </div>
           </div>
-          <p className="text-sm text-body">3. Compare suburbs below: tick up to three. Suburbs that match more of what matters come first.</p>
+          <p className="text-xs text-muted">3. Compare suburbs below: tick up to three. Suburbs that match more of what matters come first.</p>
         </section>
       ) : null}
 
       {compare.length >= 2 ? (
         <section className={cn(panel, "overflow-x-auto p-5")} aria-label="Compare suburbs">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="font-sans text-base font-semibold tracking-normal">Comparing {compare.length} suburbs</h2>
-            <button type="button" className="text-sm text-muted hover:text-ink" onClick={() => setCompare([])}>
+            <h2 className="text-sm font-semibold">Comparing {compare.length} suburbs</h2>
+            <button type="button" className="text-xs text-muted hover:text-ink" onClick={() => setCompare([])}>
               Clear
             </button>
           </div>
-          <table className="mt-3 w-full min-w-[480px] text-left text-[15px]">
+          <table className="mt-3 w-full min-w-[480px] text-left text-sm">
             <thead>
-              <tr className="text-sm text-body">
+              <tr className="text-xs text-muted">
                 <th className="py-2 font-semibold">Suburb</th>
                 <th className="py-2 font-semibold">Median price</th>
                 <th className="py-2 font-semibold">12-month growth</th>
@@ -188,7 +174,7 @@ function Invest() {
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {SUBURBS.filter((sb) => compare.includes(sb.name)).map((sb) => (
+              {sampleSuburbs.filter((sb) => compare.includes(sb.name)).map((sb) => (
                 <tr key={sb.name}>
                   <td className="py-2 font-semibold">
                     {sb.name} {sb.state}
@@ -212,8 +198,8 @@ function Invest() {
               <li key={sb.name} className={cn(panel, "flex flex-col p-5")}>
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <h3 className="font-sans text-lg font-semibold tracking-normal">{sb.name}</h3>
-                    <p className="text-sm text-body">{sb.state}</p>
+                    <h3 className="font-display text-xl">{sb.name}</h3>
+                    <p className="text-xs text-muted">{sb.state}</p>
                   </div>
                   <button
                     type="button"
@@ -246,7 +232,7 @@ function Invest() {
                     </li>
                   ))}
                 </ul>
-                <label className="mt-auto flex cursor-pointer items-center gap-2 pt-4 text-sm text-body">
+                <label className="mt-auto flex cursor-pointer items-center gap-2 pt-4 text-xs text-muted">
                   <input
                     type="checkbox"
                     className="size-4 accent-[#EE9F3A]"
@@ -261,9 +247,9 @@ function Invest() {
           })}
         </ul>
       ) : (
-        <div className={cn(panel, "p-8 text-center text-[15px] text-body")}>No suburbs on your watchlist yet. Tap the star on a suburb to keep it here.</div>
+        <div className={cn(panel, "p-8 text-center text-sm text-muted")}>No suburbs on your watchlist yet. Tap the star on a suburb to keep it here.</div>
       )}
-      <p className="text-sm text-muted">Demo figures for illustration only. This is not financial advice.</p>
+      <p className="text-xs text-muted">Demo figures for illustration only. This is not financial advice.</p>
     </div>
   );
 }

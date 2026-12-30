@@ -70,17 +70,14 @@ function IntegrationsBody({ s }: { s: AppState }) {
 
   return (
     <div className="space-y-6">
-      <p className="max-w-[65ch] text-[15px] text-body">
-        Link the apps you already use, so receipts, bills and renewals reach your property on their own. This is a demo: no real account is
-        linked.
-      </p>
+      <p className="text-xs text-muted">Demo: no real account is linked.</p>
 
       <section aria-labelledby="yours-h" className={cn(panel, "p-5")}>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="yours-h" className="text-xl">
+          <h2 id="yours-h" className="font-display text-xl">
             Your connections
           </h2>
-          <p className="text-sm text-muted">
+          <p className="text-xs text-muted">
             {connected.length} of {integrations.length} connected
           </p>
         </div>
@@ -92,8 +89,8 @@ function IntegrationsBody({ s }: { s: AppState }) {
                   <BrandMark name={i.id} />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[15px] text-ink">{i.id}</span>
-                  <span className="block truncate text-sm text-muted">{doesText[i.kind]}</span>
+                  <span className="block truncate text-sm text-ink">{i.id}</span>
+                  <span className="block truncate text-xs text-muted">{doesText[i.kind]}</span>
                 </span>
                 <span className="hidden items-center gap-1 text-sm text-gold-text sm:flex">
                   <Check aria-hidden="true" className="size-4" strokeWidth={3} /> Connected
@@ -105,7 +102,7 @@ function IntegrationsBody({ s }: { s: AppState }) {
             ))}
           </ul>
         ) : (
-          <p className="mt-3 text-[15px] text-muted">No connections yet. Pick an app below to start.</p>
+          <p className="mt-3 text-sm text-muted">No connections yet. Pick an app below to start.</p>
         )}
       </section>
 
@@ -113,10 +110,10 @@ function IntegrationsBody({ s }: { s: AppState }) {
         const apps = integrations.filter((i) => i.kind === g.kind);
         return (
           <section key={g.kind} aria-labelledby={`kind-${g.kind}`}>
-            <h2 id={`kind-${g.kind}`} className="text-xl">
+            <h2 id={`kind-${g.kind}`} className="font-display text-xl">
               {g.title}
             </h2>
-            <p className="mt-1 text-[15px] text-muted">{g.text}</p>
+            <p className="mt-1 text-sm text-muted">{g.text}</p>
             <ul className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
               {apps.map((i) => {
                 const on = s.connected.includes(i.id);
@@ -136,8 +133,8 @@ function IntegrationsBody({ s }: { s: AppState }) {
                         <BrandMark name={i.id} />
                       </span>
                       <span className="min-w-0">
-                        <span className="block truncate text-[15px] text-ink">{i.id}</span>
-                        <span className="block truncate text-sm text-muted">{busy ? "Linking to your property…" : doesText[i.kind]}</span>
+                        <span className="block truncate text-sm text-ink">{i.id}</span>
+                        <span className="block truncate text-xs text-muted">{busy ? "Linking to your property…" : doesText[i.kind]}</span>
                       </span>
                     </div>
                     <div className="flex items-center justify-between gap-2">
@@ -148,7 +145,7 @@ function IntegrationsBody({ s }: { s: AppState }) {
                           </span>
                           <button
                             type="button"
-                            className={cn("text-sm text-muted underline-offset-4 hover:text-ink hover:underline", focusRing)}
+                            className={cn("text-xs text-muted underline-offset-4 hover:text-ink hover:underline", focusRing)}
                             onClick={() => disconnect(i.id)}
                           >
                             Disconnect<span className="sr-only"> {i.id}</span>
@@ -218,10 +215,10 @@ function ForwardReceipts({ s }: { s: AppState }) {
           <Mail aria-hidden="true" className="size-5" />
         </span>
         <div className="min-w-0">
-          <h2 id="fwd-h" className="text-xl">
+          <h2 id="fwd-h" className="font-display text-xl">
             Forward receipts by email
           </h2>
-          <p className="mt-1 max-w-[65ch] text-[15px] text-body">
+          <p className="mt-1 max-w-[65ch] text-sm text-muted">
             No inbox to connect? Forward any receipt or invoice to this address and it lands in your documents, ready to check.
           </p>
         </div>
@@ -236,14 +233,14 @@ function ForwardReceipts({ s }: { s: AppState }) {
           readOnly
           value={address}
           onFocus={(e) => e.currentTarget.select()}
-          className="h-11 w-full min-w-0 flex-1 rounded-[var(--radius)] border border-line bg-card px-3.5 font-mono text-[15px] text-ink focus-visible:border-rule focus-visible:outline-none"
+          className="h-11 w-full min-w-0 flex-1 rounded-[var(--radius)] border border-line bg-card px-3.5 font-mono text-sm text-ink focus-visible:border-rule focus-visible:outline-none"
         />
         <button type="button" className={cn(btnOutline("md"), "shrink-0")} onClick={copy}>
           {copied === "yes" ? <Check aria-hidden="true" className="size-4" strokeWidth={3} /> : <Copy aria-hidden="true" className="size-4" />}
           {copied === "yes" ? "Copied" : "Copy address"}
         </button>
       </div>
-      <p role="status" className="mt-2 text-sm text-muted">
+      <p role="status" className="mt-2 text-xs text-muted">
         {copied === "no"
           ? "Your browser blocked copying. Select the address and copy it yourself."
           : "Demo address: emails sent here are not received."}

@@ -44,7 +44,7 @@ export const btnGhost = (size: Size = "md") =>
   `${base} ${sizes[size]} bg-transparent text-ink hover:bg-ink/5`;
 
 /** White panel used across the app. */
-export const panel = "rounded-[var(--radius)] border border-line bg-white";
+export const panel = "ps-panel rounded-[var(--radius)] border border-line bg-white";
 
 export const focusRing = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2";
 

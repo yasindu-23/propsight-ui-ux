@@ -65,7 +65,7 @@ function ProfileBody({ s }: { s: AppState }) {
                   aria-current={on ? "true" : undefined}
                   onClick={() => setActive(x.id)}
                   className={cn(
-                    "flex h-10 items-center whitespace-nowrap rounded-[var(--radius)] px-3 text-[15px] transition-colors",
+                    "flex h-10 items-center whitespace-nowrap rounded-[var(--radius)] px-3 text-sm transition-colors",
                     "border lg:border-0",
                     focusRing,
                     on ? "border-transparent bg-peach/70 text-ink" : "border-line bg-white text-body hover:text-ink lg:bg-transparent lg:hover:bg-white",
@@ -92,10 +92,10 @@ function ProfileBody({ s }: { s: AppState }) {
             checked={s.welcomeReminder}
             onChange={(on) => update({ welcomeReminder: on })}
           />
-          <p className="mt-4 text-sm text-muted">Changes save straight away.</p>
+          <p className="mt-4 text-xs text-muted">Changes save straight away.</p>
         </Section>
         <Section id="legal" title="Legal">
-          <ul className="space-y-2 text-[15px]">
+          <ul className="space-y-2 text-sm">
             <li>
               <Link href="/privacy" className={link}>
                 Privacy policy
@@ -120,7 +120,7 @@ function Section({ id, title, text, children }: { id: string; title: string; tex
       <h2 id={`${id}-h`} className="text-xl">
         {title}
       </h2>
-      {text ? <p className="mt-1 text-[15px] text-muted">{text}</p> : null}
+      {text ? <p className="mt-1 text-sm text-muted">{text}</p> : null}
       <div className="mt-5">{children}</div>
     </section>
   );
@@ -178,7 +178,7 @@ function ProfileSection({ s }: { s: AppState }) {
             {photo ? (
               <button
                 type="button"
-                className={cn("text-sm text-muted underline-offset-4 hover:text-ink hover:underline", focusRing)}
+                className={cn("text-xs text-muted underline-offset-4 hover:text-ink hover:underline", focusRing)}
                 onClick={() => {
                   setPhoto(null);
                   touched();
@@ -223,7 +223,7 @@ function ProfileSection({ s }: { s: AppState }) {
                 setPhone(e.target.value);
                 touched();
               }}
-              className="h-11 w-full rounded-[var(--radius)] border border-line bg-white px-3.5 text-base text-ink focus-visible:border-rule focus-visible:outline-none sm:text-[15px]"
+              className="h-11 w-full rounded-[var(--radius)] border border-line bg-white px-3.5 text-base text-ink focus-visible:border-rule focus-visible:outline-none sm:text-sm"
             />
           </div>
         </div>
@@ -289,7 +289,7 @@ function SecuritySection({ s }: { s: AppState }) {
         }}
         className="mt-6 border-t border-line pt-5"
       >
-        <h3 className="font-sans text-base font-semibold tracking-normal">Change password</h3>
+        <h3 className="text-sm font-semibold">Change password</h3>
         <div className="mt-3 grid gap-4 sm:grid-cols-3">
           <TextField label="Current password" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
           <TextField label="New password" type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />
@@ -315,7 +315,7 @@ function PlanSection() {
   return (
     <Section id="plan" title="Plan and billing">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius)] bg-peach/50 px-4 py-3">
-        <p className="text-[15px] text-ink">
+        <p className="text-sm text-ink">
           <span className="font-semibold">Free trial</span>, 14 days left
         </p>
         <Link href="/plans" className={cn(link, "text-sm")}>
@@ -331,10 +331,10 @@ function PlanSection() {
               <p className="text-base font-semibold text-ink">{p.name}</p>
               <p className="mt-1 text-ink">
                 <span className="text-2xl font-semibold tabular-nums">A${p.quarterly}</span>
-                <span className="text-sm text-muted"> per quarter</span>
+                <span className="text-xs text-muted"> per quarter</span>
               </p>
-              <p className="mt-1 text-sm text-muted">{p.properties}</p>
-              <p className="mt-2 flex-1 text-sm text-body">{p.forWho}</p>
+              <p className="mt-1 text-xs text-muted">{p.properties}</p>
+              <p className="mt-2 flex-1 text-xs text-muted">{p.forWho}</p>
               <button type="button" className={cn(btnOutline("sm"), "mt-4 w-full")} aria-pressed={on} onClick={() => setPicked(p.id)}>
                 {on ? "Picked" : `Choose ${p.name}`}
               </button>
@@ -342,7 +342,7 @@ function PlanSection() {
           );
         })}
       </ul>
-      <p role="status" className="mt-3 text-sm text-muted">
+      <p role="status" className="mt-3 text-xs text-muted">
         {picked ? `Demo: no payment taken. ${plans.find((p) => p.id === picked)?.name} is shown as your pick only.` : "Prices in Australian dollars. No card needed during the trial."}
       </p>
     </Section>
@@ -357,14 +357,14 @@ function ConnectedSection({ s }: { s: AppState }) {
       {s.connected.length ? (
         <ul className="flex flex-wrap gap-2">
           {s.connected.map((id) => (
-            <li key={id} className="flex items-center gap-2 rounded-[var(--radius)] border border-line px-3 py-2 text-[15px] text-ink [&_svg]:size-5">
+            <li key={id} className="flex items-center gap-2 rounded-[var(--radius)] border border-line px-3 py-2 text-sm text-ink [&_svg]:size-5">
               <BrandMark name={id} />
               {id}
             </li>
           ))}
         </ul>
       ) : (
-        <p className="text-[15px] text-muted">Nothing connected yet.</p>
+        <p className="text-sm text-muted">Nothing connected yet.</p>
       )}
       <Link href="/integrations" className={cn(btnOutline("md"), "mt-4")}>
         Manage integrations
@@ -414,11 +414,11 @@ function IntelligenceSection({ s }: { s: AppState }) {
                 );
               })}
             </div>
-            {!intel.topics.length ? <p className="mt-2 text-sm text-muted">Pick at least one topic so your report has something in it.</p> : null}
+            {!intel.topics.length ? <p className="mt-2 text-xs text-muted">Pick at least one topic so your report has something in it.</p> : null}
           </fieldset>
         </div>
       ) : null}
-      <p className="mt-4 text-sm text-muted">Changes save straight away.</p>
+      <p className="mt-4 text-xs text-muted">Changes save straight away.</p>
     </Section>
   );
 }
@@ -472,7 +472,7 @@ function DeleteSection() {
               Cancel
             </button>
           </div>
-          <p role="status" className="text-sm text-muted">
+          <p role="status" className="text-xs text-muted">
             {done ? "Demo: nothing was deleted. In the real app your account and all its data would be removed now." : ""}
           </p>
         </form>

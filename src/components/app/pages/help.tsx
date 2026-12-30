@@ -83,9 +83,7 @@ type Report = { id: string; type: string; summary: string; at: number };
 
 function HelpBody() {
   return (
-    <div className="mx-auto max-w-3xl space-y-8">
-      <p className="text-[15px] text-muted">Find a quick guide, tell us about a problem, or talk to our team.</p>
-
+    <div className="space-y-8">
       <ul className="grid gap-3 sm:grid-cols-3">
         <HelpCard href="#guides" icon={<BookOpen aria-hidden="true" className="size-5" />} title="Browse guides" text="Short how-tos for each part of Propsights." />
         <HelpCard href="#report" icon={<Bug aria-hidden="true" className="size-5" />} title="Report a problem" text="Something broken, wrong or slow? Tell us." />
@@ -109,8 +107,8 @@ function HelpCard({ href, icon, title, text }: { href: string; icon: React.React
     <li>
       <Link href={href} onClick={onClick} className={cn("ps-press flex h-full flex-col rounded-[var(--radius)] border border-line bg-white p-4 hover:border-rule", focusRing)}>
         <span className="flex size-10 items-center justify-center rounded-[var(--radius)] bg-card text-gold-text">{icon}</span>
-        <span className="mt-3 text-base font-semibold text-ink">{title}</span>
-        <span className="mt-0.5 text-sm text-muted">{text}</span>
+        <span className="mt-3 text-sm font-semibold text-ink">{title}</span>
+        <span className="mt-0.5 text-xs text-muted">{text}</span>
       </Link>
     </li>
   );
@@ -134,7 +132,7 @@ function Guides() {
 
   return (
     <section id="guides" aria-labelledby="guides-h" className="scroll-mt-24">
-      <h2 id="guides-h" className="text-xl">
+      <h2 id="guides-h" className="font-display text-xl">
         Guides
       </h2>
       <div className="relative mt-3">
@@ -171,14 +169,14 @@ function Guides() {
                     className={cn("flex w-full items-center gap-3 px-4 py-3.5 text-left hover:bg-card", focusRing, "focus-visible:ring-inset focus-visible:ring-offset-0")}
                   >
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[15px] font-semibold text-ink">{g.title}</span>
-                      <span className="block text-sm text-muted">{g.summary}</span>
+                      <span className="block text-sm font-semibold text-ink">{g.title}</span>
+                      <span className="block text-xs text-muted">{g.summary}</span>
                     </span>
                     <ChevronDown aria-hidden="true" className={cn("size-5 shrink-0 text-muted transition-transform motion-reduce:transition-none", open && "rotate-180")} />
                   </button>
                 </h3>
                 <div id={`guide-${g.id}`} hidden={!open} className="px-4 pb-4">
-                  <ol className="list-decimal space-y-1 pl-5 text-[15px] text-body">
+                  <ol className="list-decimal space-y-1 pl-5 text-sm text-muted">
                     {g.steps.map((step) => (
                       <li key={step}>{step}</li>
                     ))}
@@ -193,8 +191,8 @@ function Guides() {
         </ul>
       ) : (
         <div className="mt-3 rounded-[var(--radius)] border border-line bg-white px-4 py-6 text-center">
-          <p className="text-[15px]">No guides match “{query.trim()}”.</p>
-          <p className="mt-1 text-sm text-muted">Try another word, or tell us what you need in the form below.</p>
+          <p className="text-sm">No guides match “{query.trim()}”.</p>
+          <p className="mt-1 text-xs text-muted">Try another word, or tell us what you need in the form below.</p>
         </div>
       )}
     </section>
@@ -260,20 +258,20 @@ function ReportForm() {
             <h2 id="report-h" ref={thanksRef} tabIndex={-1} className="mt-3 text-xl focus:outline-none">
               Thanks, we&apos;ve got it
             </h2>
-            <p className="mt-1 text-[15px] text-body">
+            <p className="mt-1 text-sm text-muted">
               Your reference is <strong>{sent.id}</strong>. We usually reply by email within one working day.
             </p>
-            <p className="mt-1 text-sm text-muted">This is a demo, so nothing was actually sent.</p>
+            <p className="mt-1 text-xs text-muted">This is a demo, so nothing was actually sent.</p>
             <button type="button" className={cn(btnOutline("md"), "mt-4")} onClick={another}>
               Report something else
             </button>
           </div>
         ) : (
           <form onSubmit={submit} noValidate>
-            <h2 id="report-h" className="text-xl">
+            <h2 id="report-h" className="font-display text-xl">
               Report a problem
             </h2>
-            <p className="mt-1 text-sm text-muted">Tell us what went wrong. We&apos;ll include the page you were on so we can fix it faster.</p>
+            <p className="mt-1 text-xs text-muted">Tell us what went wrong. We&apos;ll include the page you were on so we can fix it faster.</p>
 
             <fieldset className="mt-4">
               <legend id={groupId} className={label}>
@@ -328,7 +326,7 @@ function ReportForm() {
             <button type="submit" className={cn(btnGold("md"), "mt-5 w-full sm:w-auto")}>
               Send report
             </button>
-            <p className="mt-2 text-[13px] text-muted">Demo: nothing is sent.</p>
+            <p className="mt-2 text-[11px] text-muted">Demo: nothing is sent.</p>
           </form>
         )}
       </div>
@@ -340,8 +338,8 @@ function ReportForm() {
             {reports.map((r) => (
               <li key={r.id} className="flex items-center gap-3 px-4 py-3">
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[15px] font-semibold">{r.summary}</span>
-                  <span className="block text-sm text-muted">
+                  <span className="block truncate text-sm font-semibold">{r.summary}</span>
+                  <span className="block text-xs text-muted">
                     {r.id} · {r.type}
                   </span>
                 </span>

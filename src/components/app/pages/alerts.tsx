@@ -5,9 +5,10 @@ import { useState } from "react";
 import { Bell, CheckCheck, ChevronRight, ListTodo, ShieldCheck, Sparkles, UserRound, Wrench } from "lucide-react";
 import { Chip } from "@/components/app/controls";
 import { Illustration } from "@/components/illustration";
-import { formatDate, type AppState } from "@/lib/app-store";
+import { MAIN_PROPERTY, formatDate, type AppState } from "@/lib/app-store";
 import { btnOutline, cn, focusRing, panel } from "@/lib/ui";
-import { AppShell, PROPERTY_ID } from "../app-shell";
+import { sectionHref } from "@/lib/nav";
+import { AppShell } from "../app-shell";
 import { PageSkeleton } from "../skeletons";
 import { tidy } from "../steps/report-personal";
 
@@ -41,20 +42,20 @@ function isoDay(offsetDays = 0) {
 function buildAlerts(s: AppState): AlertItem[] {
   const today = isoDay();
   const soon = isoDay(30);
-  const propertyHref = `/properties/${PROPERTY_ID}`;
+  const later = isoDay(60);
   const dated: AlertItem[] = [];
   const other: AlertItem[] = [];
 
   for (const c of s.compliance) {
-    if (!c.renews) continue;
+    if (!c.renews || c.renews > later) continue;
     const past = c.renews < today;
     dated.push({
       id: `renewal-${c.id}`,
       kind: "renewal",
       title: past ? `${c.title} has expired` : `${c.title} renews soon`,
       text: `${c.kind}. ${past ? "It was due" : "Renewal date"} ${formatDate(c.renews)}. Book the check so you stay covered.`,
-      href: propertyHref,
-      action: "Open safety checks",
+      href: sectionHref(c.propertyId ?? MAIN_PROPERTY, "compliance"),
+      action: "Open compliance",
       when: c.renews,
       urgent: c.renews <= soon,
     });
@@ -81,8 +82,8 @@ function buildAlerts(s: AppState): AlertItem[] {
       kind: "repair",
       title: `Open repair: ${i.title}`,
       text: i.notes ? i.notes : "Still open. Mark it fixed on the property page once it's sorted.",
-      href: propertyHref,
-      action: "Open repairs",
+      href: sectionHref(i.propertyId ?? MAIN_PROPERTY, "maintenance"),
+      action: "Open maintenance",
       urgent: true,
     });
   }
@@ -169,7 +170,7 @@ function AlertsBody({ s }: { s: AppState }) {
   return (
     <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-[15px] text-body">
+        <p className="text-sm text-muted">
           {alerts.length} {alerts.length === 1 ? "alert" : "alerts"} · <strong className="text-ink">{unread.length} unread</strong>
         </p>
         <button type="button" className={btnOutline("md")} disabled={!unread.length} onClick={() => setRead(alerts.map((a) => a.id))}>
@@ -190,7 +191,7 @@ function AlertsBody({ s }: { s: AppState }) {
             aria-pressed={show === id}
             onClick={() => setShow(id)}
             className={cn(
-              "inline-flex h-9 items-center gap-1.5 rounded-[var(--radius)] border px-4 text-sm font-semibold transition-colors",
+              "inline-flex h-10 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors sm:h-8",
               show === id ? "border-gold bg-peach text-ink" : "border-line bg-white text-body hover:border-rule",
               focusRing,
             )}
@@ -212,11 +213,11 @@ function AlertsBody({ s }: { s: AppState }) {
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="flex flex-wrap items-center gap-2">
-                    <span className={cn("text-[15px] text-ink", isUnread ? "font-semibold" : "font-medium")}>{a.title}</span>
+                    <span className={cn("text-sm text-ink", isUnread ? "font-semibold" : "font-medium")}>{a.title}</span>
                     {isUnread ? <span className="sr-only">(unread)</span> : null}
                     {a.urgent ? <Chip tone="warning">Needs you</Chip> : null}
                   </p>
-                  <p className="mt-0.5 text-[15px] text-body">{a.text}</p>
+                  <p className="mt-0.5 text-sm text-muted">{a.text}</p>
                   <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-2">
                     <Link
                       href={a.href}
@@ -240,7 +241,7 @@ function AlertsBody({ s }: { s: AppState }) {
         <div className={cn(panel, "grid items-center gap-8 p-8 sm:p-10 md:grid-cols-[1fr_200px]")}>
           <div>
             <h2 className="text-2xl">You&apos;re all caught up</h2>
-            <p className="mt-2 text-[15px] text-body">No unread alerts. New renewals, due tasks and area news will show here.</p>
+            <p className="mt-2 text-sm text-muted">No unread alerts. New renewals, due tasks and area news will show here.</p>
             <button type="button" className={cn(btnOutline("md"), "mt-5")} onClick={() => setShow("all")}>
               Show all alerts
             </button>

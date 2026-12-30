@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { Check, Circle, Copy } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { intentions } from "@/content/onboarding";
-import { addressLine, firstName, formatMoney, useApp, type AppState } from "@/lib/app-store";
+import { addressLine, firstName, formatMoney, ownRecords, useApp, type AppState } from "@/lib/app-store";
 import { btnGold, btnOutline, cn, panel } from "@/lib/ui";
 import { CenterSkeleton } from "./skeletons";
 
@@ -55,7 +55,7 @@ export function SetupDone() {
 
   if (!s || !s.session || !s.setupDone) return <CenterSkeleton />;
 
-  const rows = summary(s);
+  const rows = summary(ownRecords(s));
   const link = "https://propsights.io/signup?ref=DEMO123";
 
   return (

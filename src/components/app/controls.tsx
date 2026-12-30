@@ -208,7 +208,7 @@ export function Dropdown({
   const listRef = useRef<HTMLUListElement>(null);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
-  const [pos, setPos] = useState<{ left: number; width: number; top?: number; bottom?: number; up: boolean; maxH: number } | null>(null);
+  const [pos, setPos] = useState<{ left: number; width: number; top?: number; bottom?: number; up: boolean; maxH: number; host: Element } | null>(null);
 
   function place() {
     const r = btnRef.current?.getBoundingClientRect();
@@ -220,10 +220,12 @@ export function Dropdown({
     // A narrow button (e.g. State) still gets a list wide enough to read.
     const width = Math.max(r.width, 176);
     const left = Math.min(r.left, window.innerWidth - width - 8);
+    // The signed-in app has its own colours and corners, so its lists open inside it.
+    const host = btnRef.current?.closest(".ps-app") ?? document.body;
     setPos(
       up
-        ? { left, width, bottom: window.innerHeight - r.top + 6, up, maxH }
-        : { left, width, top: r.bottom + 6, up, maxH },
+        ? { left, width, bottom: window.innerHeight - r.top + 6, up, maxH, host }
+        : { left, width, top: r.bottom + 6, up, maxH, host },
     );
   }
 
@@ -321,7 +323,7 @@ export function Dropdown({
         </span>
         <ChevronDown aria-hidden="true" className={cn("size-4 shrink-0 text-muted transition-transform duration-200", open && "rotate-180")} />
       </button>
-      {/* Portalled to <body>: the step's slide-in animation leaves a transform on an ancestor, which would
+      {/* Portalled out of the step: the step's slide-in animation leaves a transform on an ancestor, which would
           make "position: fixed" relative to that ancestor instead of the screen. */}
       {open && pos ? createPortal(
         <ul
@@ -365,7 +367,7 @@ export function Dropdown({
             );
           })}
         </ul>,
-        document.body,
+        pos.host,
       ) : null}
       {error ? <p id={`${id}-error`} className="mt-1 text-xs font-medium text-danger">{error}</p> : null}
     </div>

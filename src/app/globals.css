@@ -1123,3 +1123,101 @@ input[type="radio"] {
   }
 }
 
+/* ───────────── Signed-in app theme (owner, 30 Dec 2026) ─────────────
+   Staging's cream, rounded look. Only the app shell carries .ps-app, so the landing pages, setup steps,
+   AI report and welcome popup keep the tokens at the top of this file. */
+.ps-app {
+  --card: oklch(97.5% 0.012 85); /* cream canvas, sidebar, header */
+  --sand: oklch(97.5% 0.012 85);
+  --paper: oklch(94% 0.015 85);
+  --stone: oklch(91% 0.02 85);
+  --ink: oklch(20% 0.025 250);
+  --body: oklch(37% 0.02 250);
+  --muted: oklch(48% 0.02 250);
+  --gold: oklch(68% 0.13 65);
+  --gold-hover: oklch(62% 0.125 62);
+  --gold-text: oklch(52% 0.11 58);
+  --peach: oklch(94.5% 0.032 72);
+  --line: oklch(89% 0.018 80);
+  --rule: oklch(79% 0.03 80);
+  --radius: 0.75rem;
+  --font-heading: var(--font-instrument);
+  color: var(--ink);
+  font-synthesis-weight: none; /* Instrument Serif has one weight: never fake a bold */
+}
+@layer base {
+  .ps-app :is(h1, h2, h3) {
+    font-family: var(--font-body), system-ui, sans-serif;
+  }
+}
+.ps-app .ps-panel {
+  border-radius: 1rem;
+  box-shadow: 0 1px 2px rgb(70 45 10 / 0.04);
+}
+/* Staging's sizes: 14px controls, 36px buttons and fields (32px small). Phones keep the bigger touch sizes. */
+.ps-app .ps-btn {
+  border-radius: 0.625rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+@media (min-width: 640px) {
+  .ps-app :is(.ps-btn, input, button).h-11 {
+    height: 2.25rem;
+    font-size: 0.875rem;
+  }
+  .ps-app .ps-btn.h-11 {
+    padding-inline: 1rem;
+  }
+  .ps-app .ps-btn.h-9 {
+    height: 2rem;
+    padding-inline: 0.75rem;
+    font-size: 0.75rem;
+  }
+  .ps-app textarea {
+    font-size: 0.875rem;
+  }
+}
+.ps-app .ps-btn-gold {
+  color: #fff;
+}
+
+/* Chat bot: the panel slides in from the right, the round button steps aside. */
+.ps-chat {
+  visibility: hidden;
+  transform: translateX(100%);
+  transition:
+    transform 320ms var(--ease-out),
+    visibility 0s 320ms;
+}
+.ps-chat.is-open {
+  visibility: visible;
+  transform: none;
+  box-shadow: 0 24px 60px -20px rgb(70 45 10 / 0.35);
+  transition-delay: 0s;
+}
+.ps-chat-button {
+  box-shadow: 0 10px 24px -8px rgb(140 80 10 / 0.5);
+  transition:
+    transform var(--dur-ui) var(--ease-out),
+    opacity var(--dur-ui) ease,
+    background-color var(--dur-ui) ease;
+}
+.ps-chat-button:active {
+  transform: scale(0.95);
+}
+.ps-chat-button.is-hidden {
+  visibility: hidden;
+  opacity: 0;
+  transform: scale(0.6);
+}
+@media (hover: hover) and (pointer: fine) {
+  .ps-chat-button:hover:not(:active) {
+    transform: scale(1.05);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ps-chat,
+  .ps-chat-button {
+    transition: none;
+  }
+}

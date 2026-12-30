@@ -35,8 +35,8 @@ export function WizardSkeleton() {
 
 function ShellFrame({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-dvh bg-card">
-      <div className="hidden w-[248px] shrink-0 border-r border-line bg-white p-5 lg:block">
+    <div className="ps-app flex min-h-dvh bg-card">
+      <div className="hidden w-60 shrink-0 border-r border-line bg-card p-5 lg:block">
         <Skeleton className="h-6 w-32" />
         <div className="mt-8 space-y-2">
           {Array.from({ length: 8 }, (_, i) => (
@@ -45,7 +45,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
         </div>
       </div>
       <div className="min-w-0 flex-1">
-        <div className="flex h-16 items-center justify-between border-b border-line bg-white px-5 sm:px-8">
+        <div className="flex h-16 items-center justify-between border-b border-line bg-card px-5 sm:px-8">
           <Skeleton className="h-6 w-36" />
           <Skeleton className="size-9 rounded-full" />
         </div>

@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Send, UserPlus } from "lucide-react";
 import { Chip } from "@/components/app/controls";
-import { firstName, initials, uid, type AppState } from "@/lib/app-store";
+import { sampleThreads } from "@/content/dummy-data";
+import { firstName, hasSamples, initials, uid, type AppState } from "@/lib/app-store";
 import { btnGold, btnOutline, btnOutlineIcon, cn, focusRing, input } from "@/lib/ui";
 import { AppShell } from "../app-shell";
 import { tidy } from "../steps/report-personal";
@@ -54,6 +55,16 @@ function seedThreads(s: AppState): Thread[] {
       ],
     });
   }
+  if (hasSamples(s) && street)
+    threads.push(
+      ...sampleThreads(street).map((t) => ({
+        id: t.id,
+        name: t.name,
+        role: t.role,
+        reply: t.reply,
+        msgs: [{ id: uid(), from: "them" as const, text: t.text, at: Date.now() - t.hoursAgo * 3_600_000 }],
+      })),
+    );
   threads.push({
     id: "team",
     name: "Propsights team",
@@ -130,14 +141,14 @@ function MessagesBody({ s }: { s: AppState }) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
-      <p className="shrink-0 text-[15px] text-body">
-        Talk to the people who help with your property. <Chip>Demo</Chip> <span className="text-sm">Messages stay on this device and replies are automatic.</span>
+      <p className="shrink-0 text-xs text-muted">
+        <Chip>Demo</Chip> Messages stay on this device and replies are automatic.
       </p>
 
-      <div className="grid min-h-0 flex-1 overflow-hidden rounded-[var(--radius)] border border-line bg-white md:grid-cols-[300px_minmax(0,1fr)]">
+      <div className="grid min-h-0 grid-cols-1 flex-1 overflow-hidden rounded-2xl border border-line bg-white md:grid-cols-[280px_minmax(0,1fr)]">
         {/* Conversation list */}
         <nav aria-label="Conversations" className={cn("flex min-h-0 flex-col border-line md:flex md:border-r", open ? "hidden" : "flex")}>
-          <h2 className="border-b border-line px-4 py-3.5 text-base font-semibold">Conversations</h2>
+          <h2 className="border-b border-line px-4 py-3 text-sm font-semibold">Conversations</h2>
           <ul className="min-h-0 flex-1 divide-y divide-line overflow-y-auto">
             {threads.map((t) => {
               const isActive = t.id === activeId;
@@ -153,10 +164,10 @@ function MessagesBody({ s }: { s: AppState }) {
                     <Avatar name={t.name} />
                     <span className="min-w-0 flex-1">
                       <span className="flex items-baseline gap-2">
-                        <span className={cn("min-w-0 flex-1 truncate text-[15px]", isUnread ? "font-bold" : "font-semibold")}>{t.name}</span>
-                        <span className="shrink-0 text-[13px] text-muted">{when(last(t).at)}</span>
+                        <span className={cn("min-w-0 flex-1 truncate text-sm", isUnread ? "font-bold" : "font-semibold")}>{t.name}</span>
+                        <span className="shrink-0 text-[11px] text-muted">{when(last(t).at)}</span>
                       </span>
-                      <span className="block truncate text-sm text-muted">
+                      <span className="block truncate text-xs text-muted">
                         {last(t).from === "me" ? "You: " : ""}
                         {last(t).text}
                       </span>
@@ -174,7 +185,7 @@ function MessagesBody({ s }: { s: AppState }) {
           {!s.accountant.invited ? (
             <div className="border-t border-line bg-card/60 p-4">
               <p className="text-sm font-semibold">Bring your accountant in</p>
-              <p className="mt-0.5 text-sm text-muted">Invite them and you can message them here.</p>
+              <p className="mt-0.5 text-xs text-muted">Invite them and you can message them here.</p>
               <Link href="/onboarding/5" className={cn(btnOutline("sm"), "mt-3")}>
                 <UserPlus aria-hidden="true" className="size-4" /> Invite your accountant
               </Link>
@@ -193,8 +204,8 @@ function MessagesBody({ s }: { s: AppState }) {
                 </button>
                 <Avatar name={active.name} />
                 <div className="min-w-0">
-                  <h2 className="truncate text-base font-semibold">{active.name}</h2>
-                  <p className="truncate text-sm text-muted">{active.role}</p>
+                  <h2 className="truncate text-sm font-semibold">{active.name}</h2>
+                  <p className="truncate text-xs text-muted">{active.role}</p>
                 </div>
               </div>
 
@@ -203,13 +214,13 @@ function MessagesBody({ s }: { s: AppState }) {
                   <li key={m.id} className={cn("flex", m.from === "me" ? "justify-end" : "justify-start")}>
                     <div className={cn("max-w-[80%] rounded-[var(--radius)] px-3.5 py-2.5", m.from === "me" ? "bg-ink text-white" : "border border-line bg-white text-ink")}>
                       <p className="sr-only">{m.from === "me" ? "You" : active.name}:</p>
-                      <p className="whitespace-pre-line text-[15px] leading-relaxed">{m.text}</p>
-                      <p className={cn("mt-1 text-[13px]", m.from === "me" ? "text-white/75" : "text-muted")}>{when(m.at)}</p>
+                      <p className="whitespace-pre-line text-sm leading-relaxed">{m.text}</p>
+                      <p className={cn("mt-1 text-[11px]", m.from === "me" ? "text-white/75" : "text-muted")}>{when(m.at)}</p>
                     </div>
                   </li>
                 ))}
                 {typing.includes(active.id) ? (
-                  <li className="text-sm text-muted">
+                  <li className="text-xs text-muted">
                     {active.name} is typing…
                   </li>
                 ) : null}
@@ -243,7 +254,7 @@ function MessagesBody({ s }: { s: AppState }) {
               </form>
             </>
           ) : (
-            <p className="m-auto max-w-xs px-6 text-center text-[15px] text-muted">No conversations yet. Invite your accountant to start one.</p>
+            <p className="m-auto max-w-xs px-6 text-center text-sm text-muted">No conversations yet. Invite your accountant to start one.</p>
           )}
         </section>
       </div>
@@ -253,7 +264,7 @@ function MessagesBody({ s }: { s: AppState }) {
 
 function Avatar({ name }: { name: string }) {
   return (
-    <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-peach text-sm font-bold text-gold-text">
+    <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full bg-peach text-xs font-semibold text-gold-text">
       {name === "Propsights team" ? "P" : initials(name)}
     </span>
   );

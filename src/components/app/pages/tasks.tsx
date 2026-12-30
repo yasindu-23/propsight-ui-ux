@@ -96,7 +96,7 @@ function TasksBody({ s }: { s: AppState }) {
   return (
     <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <p className="text-[15px] text-body">
+        <p className="text-sm text-muted">
           {open.length ? (
             <>
               <strong className="text-ink">{open.length} open</strong>
@@ -192,7 +192,7 @@ function TasksBody({ s }: { s: AppState }) {
             </div>
           ) : null}
           <div role="group" aria-label="Priority" className="flex flex-wrap items-center gap-2">
-            <span className="mr-1 flex items-center gap-1.5 text-sm text-body">
+            <span className="mr-1 flex items-center gap-1.5 text-xs text-muted">
               <SlidersHorizontal aria-hidden="true" className="size-4" /> Priority
             </span>
             <FilterChip pressed={!priority} onClick={() => setPriority("")}>
@@ -227,12 +227,12 @@ function TasksBody({ s }: { s: AppState }) {
             const Icon = categoryIcon[c] ?? FileText;
             return (
               <section key={c} className={panel} aria-label={c}>
-                <div className="flex items-center gap-3 border-b border-line px-5 py-3.5">
-                  <span className="flex size-8 items-center justify-center rounded-[var(--radius)] bg-peach text-gold-text">
+                <div className="flex items-center gap-3 border-b border-line px-5 py-3">
+                  <span className="flex size-7 items-center justify-center rounded-lg bg-peach text-gold-text">
                     <Icon aria-hidden="true" className="size-4" />
                   </span>
-                  <h2 className="flex-1 text-lg">{c}</h2>
-                  <span className="text-sm text-body">
+                  <h2 className="flex-1 font-display text-lg">{c}</h2>
+                  <span className="text-xs text-muted">
                     {list.length} {list.length === 1 ? "item" : "items"}
                   </span>
                 </div>
@@ -247,7 +247,7 @@ function TasksBody({ s }: { s: AppState }) {
         </div>
       ) : (
         <div className={cn(panel, "px-5 py-10 text-center")}>
-          <p className="text-[15px] text-body">{status === "done" ? "No finished tasks here yet." : status === "soon" ? `Nothing due in the next ${SOON_DAYS} days.` : "No tasks match these filters."}</p>
+          <p className="text-sm text-muted">{status === "done" ? "No finished tasks here yet." : status === "soon" ? `Nothing due in the next ${SOON_DAYS} days.` : "No tasks match these filters."}</p>
           <button
             type="button"
             className={cn(btnOutline("sm"), "mt-3")}
@@ -273,7 +273,7 @@ function FilterChip({ pressed, onClick, children }: { pressed: boolean; onClick:
       aria-pressed={pressed}
       onClick={onClick}
       className={cn(
-        "inline-flex h-9 items-center gap-1.5 rounded-[var(--radius)] border px-4 text-sm font-semibold transition-colors",
+        "inline-flex h-10 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors sm:h-8",
         pressed ? "border-gold bg-peach text-ink" : "border-line bg-white text-body hover:border-rule",
         focusRing,
       )}
@@ -285,7 +285,7 @@ function FilterChip({ pressed, onClick, children }: { pressed: boolean; onClick:
 
 function Notice({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
   return (
-    <div className="flex items-center gap-3 rounded-[var(--radius)] border border-line bg-card px-4 py-2.5 text-[15px] text-body">
+    <div className="flex items-center gap-3 rounded-[var(--radius)] border border-line bg-card px-4 py-2.5 text-sm text-muted">
       {children}
       <button type="button" aria-label="Dismiss" className={cn("flex size-8 items-center justify-center rounded-full text-muted hover:bg-white hover:text-ink", focusRing)} onClick={onClose}>
         <X aria-hidden="true" className="size-4" />
@@ -299,7 +299,7 @@ function EmptyState({ adding, onAdd }: { adding: boolean; onAdd: () => void }) {
     <div className={cn(panel, "grid items-center gap-8 p-8 sm:p-10 md:grid-cols-[1fr_220px]")}>
       <div>
         <h2 className="text-2xl">No tasks yet</h2>
-        <p className="mt-2 text-[15px] text-body">Add jobs like a gutter clean, a lease renewal or a rates payment. Give them a due date and they show on your dashboard when they need you.</p>
+        <p className="mt-2 text-sm text-muted">Add jobs like a gutter clean, a lease renewal or a rates payment. Give them a due date and they show on your dashboard when they need you.</p>
         {!adding ? (
           <button type="button" className={cn(btnOutline("md"), "mt-5")} onClick={onAdd}>
             <Plus aria-hidden="true" className="size-4" /> Add your first task
@@ -407,7 +407,7 @@ function TaskRow({ t, street, today, soon, onDone, onDelete }: { t: TaskItem; st
           initial={{ title: t.title, category: t.category, due: t.due, priority: prio(t) }}
           onCancel={() => setEditing(false)}
           onSave={(v) => {
-            setTask(t.id, v);
+            setTask(t.id, { ...v, sample: false });
             setEditing(false);
           }}
         />
@@ -427,8 +427,8 @@ function TaskRow({ t, street, today, soon, onDone, onDelete }: { t: TaskItem; st
         aria-label={t.done ? `Mark "${t.title}" as not done` : `Mark "${t.title}" as done`}
         onClick={() => (t.done ? setTask(t.id, { done: false }) : onDone())}
         className={cn(
-          "mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border-2 transition-colors",
-          t.done ? "border-ink bg-ink text-white" : "border-rule bg-white hover:border-gold",
+          "mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border transition-colors",
+          t.done ? "border-success bg-success-soft text-success-text" : "border-rule bg-white hover:border-gold",
           focusRing,
         )}
       >
@@ -436,8 +436,8 @@ function TaskRow({ t, street, today, soon, onDone, onDelete }: { t: TaskItem; st
       </button>
 
       <div className="min-w-0 flex-1">
-        <p className={cn("text-[15px] font-semibold", t.done ? "text-muted line-through" : "text-ink")}>{t.title}</p>
-        <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-body">
+        <p className={cn("text-sm font-medium", t.done ? "text-muted line-through" : "text-ink")}>{t.title}</p>
+        <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted">
           <Chip tone={prio(t) === "High" ? "danger" : prio(t) === "Medium" ? "gold" : "neutral"}>{prio(t)}</Chip>
           {street ? <Chip>{street}</Chip> : null}
           {t.done ? (
@@ -457,7 +457,7 @@ function TaskRow({ t, street, today, soon, onDone, onDelete }: { t: TaskItem; st
 
         {confirmDelete ? (
           <div role="alertdialog" aria-label={`Delete "${t.title}"?`} className="mt-3 flex flex-wrap items-center gap-2 rounded-[var(--radius)] bg-danger-soft px-3 py-2">
-            <span className="mr-1 text-[15px] font-semibold text-ink">Delete this task?</span>
+            <span className="mr-1 text-sm font-semibold text-ink">Delete this task?</span>
             <button type="button" className={btnInk("sm")} onClick={onDelete} autoFocus>
               Yes, delete
             </button>
@@ -485,7 +485,7 @@ function TaskRow({ t, street, today, soon, onDone, onDelete }: { t: TaskItem; st
                 })
               : null}
             {!t.done ? (
-              <button type="button" className={btnInk("sm")} onClick={onDone}>
+              <button type="button" className={btnGold("sm")} onClick={onDone}>
                 <Check aria-hidden="true" className="size-4" /> Mark as done<span className="sr-only">: {t.title}</span>
               </button>
             ) : null}
@@ -498,7 +498,7 @@ function TaskRow({ t, street, today, soon, onDone, onDelete }: { t: TaskItem; st
           </div>
         )}
         {synced.length ? (
-          <p className="mt-2 text-sm text-muted" aria-live="polite">
+          <p className="mt-2 text-xs text-muted" aria-live="polite">
             Demo only: nothing was sent to your calendar.
           </p>
         ) : null}

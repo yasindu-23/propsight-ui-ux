@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { update, useApp } from "@/lib/app-store";
+import { ownRecords, update, useApp } from "@/lib/app-store";
 import { INTRO_VIDEO } from "./welcome-dialog";
 
 // The AI report (with its Three.js scene) loads only on this page.
@@ -32,7 +32,7 @@ export function ReportPage() {
       {/* The dashboard opens with this film: fetch it while the report is being read, so it starts at once. */}
       {s.intro === "video" ? <link rel="prefetch" as="video" href={INTRO_VIDEO} /> : null}
       <AiReportScreen
-        s={s}
+        s={ownRecords(s)}
         onClose={() => {
           update({ reportSeen: true });
           router.push("/dashboard");

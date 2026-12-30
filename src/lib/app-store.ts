@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { sampleRecords, type SampleSet } from "@/content/dummy-data";
 import { TOTAL_STEPS } from "@/content/onboarding";
 
 /**
@@ -32,14 +33,27 @@ export type ExtraProperty = Property & { id: string };
  * Records can belong to any property. `propertyId` is optional: records saved before
  * more than one property existed have none, and belong to the first property ("main").
  */
-export type DocItem = { id: string; name: string; kind: string; size: number; propertyId?: string };
-export type PhotoItem = { id: string; name: string; src: string | null; propertyId?: string };
-export type ComplianceItem = { id: string; title: string; kind: string; checked: string; renews: string; propertyId?: string };
+type Owned = {
+  id: string;
+  propertyId?: string;
+  /** From src/content/dummy-data.ts, not entered by the user. Editing a record makes it theirs. */
+  sample?: boolean;
+};
+export type DocItem = Owned & { name: string; kind: string; size: number };
+export type PhotoItem = Owned & { name: string; src: string | null; album?: "Annual" | "Maintenance" };
+export type ComplianceItem = Owned & { title: string; kind: string; checked: string; renews: string };
 export type Priority = "High" | "Medium" | "Low";
 /** priority is optional so tasks saved before it existed still load (they count as Medium). */
-export type TaskItem = { id: string; title: string; category: string; due: string; done: boolean; priority?: Priority; propertyId?: string };
+export type TaskItem = Owned & { title: string; category: string; due: string; done: boolean; priority?: Priority };
 export type AreaReport = { id: string; propertyId: string; date: string; topics: string[]; auto: boolean };
-export type IssueItem = { id: string; title: string; notes: string; propertyId?: string };
+/** Repairs. `issues` holds the open ones, `repairHistory` the finished ones. */
+export type IssueItem = Owned & { title: string; notes: string; priority?: Priority; status?: "Open" | "Scheduled" | "Done"; trade?: string; date?: string; cost?: number };
+export type Quote = Owned & { title: string; trade: string; amount: number; date: string; status: "Waiting" | "Accepted" | "Declined" };
+/** One line of income or expense. */
+export type Txn = Owned & { kind: "income" | "expense"; what: string; category: string; amount: number; date: string };
+export type Loan = Owned & { lender: string; original: number; balance: number; rate: number; repayment: number; started: string };
+export type Tenant = Owned & { name: string; email: string; phone: string; rent: number; bond: number; start: string; ends: string; status: "Current" | "Past"; notes: string };
+export type Member = Owned & { name: string; email: string; role: string; status: "Active" | "Invited" };
 
 export type AppState = {
   v: 2;
@@ -79,6 +93,16 @@ export type AppState = {
   compliance: ComplianceItem[];
   tasks: TaskItem[];
   issues: IssueItem[];
+  repairHistory: IssueItem[];
+  quotes: Quote[];
+  transactions: Txn[];
+  loans: Loan[];
+  tenants: Tenant[];
+  team: Member[];
+  /** Properties whose empty sections were already filled with sample records (it happens once each). */
+  sampledFor: string[];
+  /** The user removed the sample records: never add them again. */
+  samplesOff: boolean;
   intelligence: { on: boolean; topics: string[]; frequency: string };
   connected: string[];
   welcomeReminder: boolean;
@@ -121,6 +145,14 @@ export const emptyState = (): AppState => ({
   compliance: [],
   tasks: [],
   issues: [],
+  repairHistory: [],
+  quotes: [],
+  transactions: [],
+  loans: [],
+  tenants: [],
+  team: [],
+  sampledFor: [],
+  samplesOff: false,
   intelligence: { on: false, topics: [], frequency: "Monthly" },
   connected: [],
   welcomeReminder: true,
@@ -306,14 +338,45 @@ export function saveProperty(id: string, p: Property) {
 /** Removes an added property and its records (the first property can't be removed). */
 export function removeProperty(id: string) {
   if (id === MAIN_PROPERTY) return;
-  const keep = <T extends { propertyId?: string }>(l: T[]) => l.filter((x) => x.propertyId !== id);
   update((s) => ({
+    ...mapRecords(s, (l) => l.filter((x) => x.propertyId !== id)),
+    sampledFor: s.sampledFor.filter((x) => x !== id),
     extraProperties: s.extraProperties.filter((x) => x.id !== id),
     activePropertyId: s.activePropertyId === id ? MAIN_PROPERTY : s.activePropertyId,
-    documents: keep(s.documents),
-    photos: keep(s.photos),
-    compliance: keep(s.compliance),
-    tasks: keep(s.tasks),
-    issues: keep(s.issues),
   }));
+}
+
+/* ---------- Sample records (src/content/dummy-data.ts) ---------- */
+
+const RECORDS = ["transactions", "loans", "tenants", "issues", "repairHistory", "quotes", "compliance", "documents", "photos", "tasks", "team"] as const satisfies readonly (keyof SampleSet)[];
+type Lists = Record<(typeof RECORDS)[number], Owned[]>;
+
+/** Runs the same change over every record list. */
+function mapRecords(s: AppState, change: (list: Owned[], key: (typeof RECORDS)[number]) => Owned[]): SampleSet {
+  return Object.fromEntries(RECORDS.map((k) => [k, change(s[k], k)])) as Lists as SampleSet;
+}
+
+export const needsSamples = (s: AppState) => s.setupDone && !s.samplesOff && allProperties(s).some((p) => !s.sampledFor.includes(p.id));
+export const hasSamples = (s: AppState) => RECORDS.some((k) => s[k].some((x) => x.sample));
+
+/** Fills only the sections the user left empty, once per property. What they entered is never changed. */
+export function fillSamples(valueOf: (p: ExtraProperty) => number) {
+  update((s) => {
+    const fresh = allProperties(s).filter((p) => !s.sampledFor.includes(p.id));
+    const sets = fresh.map((p) => ({ id: p.id, set: sampleRecords(p, valueOf(p)) }));
+    return {
+      ...mapRecords(s, (list, key) => sets.reduce((all, { id, set }) => (ofProperty(list, id).length ? all : [...all, ...set[key]]), list)),
+      sampledFor: [...s.sampledFor, ...fresh.map((p) => p.id)],
+    };
+  });
+}
+
+/** Removes every sample record and keeps the user's own. */
+export function removeSamples() {
+  update((s) => ({ ...mapRecords(s, (l) => l.filter((x) => !x.sample)), samplesOff: true }));
+}
+
+/** The state with the user's own records only (the AI report says what they gave us, so samples don't count). */
+export function ownRecords(s: AppState): AppState {
+  return { ...s, ...mapRecords(s, (l) => l.filter((x) => !x.sample)) };
 }
