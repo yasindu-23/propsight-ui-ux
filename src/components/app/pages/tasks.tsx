@@ -1,14 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarCheck, CalendarPlus, Check, FileText, Pencil, Plus, ShieldCheck, SlidersHorizontal, Trash2, Undo2, Wallet, Wrench, X, type LucideIcon } from "lucide-react";
-import { Chip, SelectField, TextField } from "@/components/app/controls";
+import { BellRing, Building2, CalendarCheck, CalendarPlus, Check, CheckCheck, CircleAlert, Clock, Flag, Layers, ListTodo, MapPin, Pencil, Plus, RotateCcw, Trash2, Undo2, X, type LucideIcon } from "lucide-react";
+import { SelectField, TextField } from "@/components/app/controls";
 import { Illustration } from "@/components/illustration";
 import { taskCategories } from "@/content/onboarding";
-import { MAIN_PROPERTY, allProperties, formatDate, uid, update, type AppState, type ExtraProperty, type Priority, type TaskItem } from "@/lib/app-store";
+import { MAIN_PROPERTY, activeRecords, allProperties, formatDate, uid, update, type AppState, type ExtraProperty, type Priority, type TaskItem } from "@/lib/app-store";
 import { tidy } from "../steps/report-personal";
-import { btnGhost, btnGold, btnInk, btnOutline, cn, focusRing, panel } from "@/lib/ui";
+import { iconOf } from "@/lib/icons";
+import { pickKind, readNote } from "@/lib/ai-fill";
+import { btnGhost, btnGold, btnInk, btnOutline, btnSoft, cn, focusRing, panel } from "@/lib/ui";
 import { AppShell } from "../app-shell";
+import { AiFill, Badge, FilterBar, FilterSelect, IconTile, SearchBox, SortSelect, Tabs } from "../kit";
 import { PageSkeleton } from "../skeletons";
 
 export function TasksPage() {
@@ -24,13 +27,16 @@ const SOON_DAYS = 14;
 
 const PRIORITIES: Priority[] = ["High", "Medium", "Low"];
 const prio = (t: TaskItem): Priority => t.priority ?? "Medium";
-const categoryIcon: Record<string, LucideIcon> = { Maintenance: Wrench, Lease: FileText, Documents: FileText, Financials: Wallet, Compliance: ShieldCheck };
+const ANY_PRIORITY = "All priorities";
+const ANY_CATEGORY = "Any category";
+const ANY_HOME = "All properties";
+const SORTS = ["Due date", "Priority", "Name A to Z"] as const;
 
 type Status = "all" | "soon" | "done";
-const statusFilters: { id: Status; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "soon", label: "Due soon" },
-  { id: "done", label: "Done" },
+const statusFilters: { id: Status; label: string; icon: LucideIcon }[] = [
+  { id: "all", label: "All", icon: ListTodo },
+  { id: "soon", label: "Due soon", icon: BellRing },
+  { id: "done", label: "Done", icon: CheckCheck },
 ];
 
 function isoDay(offsetDays = 0) {
@@ -53,11 +59,14 @@ function sortTasks(list: TaskItem[]) {
 
 const setTask = (id: string, change: Partial<TaskItem>) => update((st) => ({ tasks: st.tasks.map((t) => (t.id === id ? { ...t, ...change } : t)) }));
 
-function TasksBody({ s }: { s: AppState }) {
+function TasksBody({ s: state }: { s: AppState }) {
+  const s = activeRecords(state);
   const [status, setStatus] = useState<Status>("all");
   const [category, setCategory] = useState("");
   const [priority, setPriority] = useState<Priority | "">("");
   const [where, setWhere] = useState("");
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<string>(SORTS[0]);
   const props = allProperties(s);
   const propOf = (x: TaskItem) => x.propertyId ?? MAIN_PROPERTY;
   const [adding, setAdding] = useState(false);
@@ -69,9 +78,21 @@ function TasksBody({ s }: { s: AppState }) {
   const open = s.tasks.filter((t) => !t.done);
   const dueSoon = s.tasks.filter((t) => isDueSoon(t, soon));
 
+  const q = query.trim().toLowerCase();
   const shown = sortTasks(
-    s.tasks.filter((t) => (status === "done" ? t.done : status === "soon" ? isDueSoon(t, soon) : true)).filter((t) => !category || t.category === category).filter((t) => !priority || prio(t) === priority).filter((t) => !where || propOf(t) === where),
+    s.tasks.filter((t) => (status === "done" ? t.done : status === "soon" ? isDueSoon(t, soon) : true)).filter((t) => !category || t.category === category).filter((t) => !priority || prio(t) === priority).filter((t) => !where || propOf(t) === where).filter((t) => !q || `${t.title} ${t.category}`.toLowerCase().includes(q)),
   );
+  // Open tasks stay above finished ones, whatever the order.
+  if (sort === "Priority") shown.sort((a, b) => Number(a.done) - Number(b.done) || PRIORITIES.indexOf(prio(a)) - PRIORITIES.indexOf(prio(b)));
+  if (sort === "Name A to Z") shown.sort((a, b) => Number(a.done) - Number(b.done) || a.title.localeCompare(b.title));
+  const filtered = !!q || !!category || !!priority || !!where || status !== "all";
+  const clear = () => {
+    setStatus("all");
+    setCategory("");
+    setPriority("");
+    setWhere("");
+    setQuery("");
+  };
   // Grouped by category, like staging (Maintenance, Insights…), in the fixed category order.
   const groups = [...taskCategories, ...new Set(shown.map((t) => t.category).filter((c) => !taskCategories.includes(c)))]
     .map((c) => ({ c, list: shown.filter((t) => t.category === c) }))
@@ -87,7 +108,7 @@ function TasksBody({ s }: { s: AppState }) {
   };
 
   const remove = (t: TaskItem) => {
-    const index = s.tasks.findIndex((x) => x.id === t.id);
+    const index = state.tasks.findIndex((x) => x.id === t.id);
     update((st) => ({ tasks: st.tasks.filter((x) => x.id !== t.id) }));
     setLastDone(null);
     setLastDeleted({ task: t, index });
@@ -95,17 +116,8 @@ function TasksBody({ s }: { s: AppState }) {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <p className="text-sm text-muted">
-          {open.length ? (
-            <>
-              <strong className="text-ink">{open.length} open</strong>
-              {dueSoon.length ? ` · ${dueSoon.length} due in the next ${SOON_DAYS} days` : " · nothing due soon"}
-            </>
-          ) : (
-            "No open tasks."
-          )}
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-body">{open.length ? `${open.length} open, ${dueSoon.length ? `${dueSoon.length} due in the next ${SOON_DAYS} days` : "nothing due soon"}` : "No open tasks."}</p>
         {!adding ? (
           <button type="button" className={btnGold("md")} onClick={() => setAdding(true)}>
             <Plus aria-hidden="true" className="size-4" /> Add task
@@ -172,50 +184,25 @@ function TasksBody({ s }: { s: AppState }) {
 
       {s.tasks.length ? (
         <div className="space-y-3">
-          <div role="group" aria-label="Show tasks" className="flex flex-wrap gap-2">
-            {statusFilters.map((f) => (
-              <FilterChip key={f.id} pressed={status === f.id} onClick={() => setStatus(f.id)}>
-                {f.label} <span className="text-muted">{counts[f.id]}</span>
-              </FilterChip>
-            ))}
-          </div>
-          {props.length > 1 ? (
-            <div role="group" aria-label="Property" className="flex flex-wrap items-center gap-2">
-              <FilterChip pressed={!where} onClick={() => setWhere("")}>
-                All properties
-              </FilterChip>
-              {props.map((pr) => (
-                <FilterChip key={pr.id} pressed={where === pr.id} onClick={() => setWhere(where === pr.id ? "" : pr.id)}>
-                  {tidy(pr.street)}
-                </FilterChip>
-              ))}
-            </div>
-          ) : null}
-          <div role="group" aria-label="Priority" className="flex flex-wrap items-center gap-2">
-            <span className="mr-1 flex items-center gap-1.5 text-xs text-muted">
-              <SlidersHorizontal aria-hidden="true" className="size-4" /> Priority
-            </span>
-            <FilterChip pressed={!priority} onClick={() => setPriority("")}>
-              All priorities
-            </FilterChip>
-            {PRIORITIES.map((p) => (
-              <FilterChip key={p} pressed={priority === p} onClick={() => setPriority(priority === p ? "" : p)}>
-                {p}
-              </FilterChip>
-            ))}
-          </div>
-          {usedCategories.length > 1 ? (
-            <div role="group" aria-label="Category" className="flex flex-wrap gap-2">
-              <FilterChip pressed={!category} onClick={() => setCategory("")}>
-                Any category
-              </FilterChip>
-              {usedCategories.map((c) => (
-                <FilterChip key={c} pressed={category === c} onClick={() => setCategory(category === c ? "" : c)}>
-                  {c}
-                </FilterChip>
-              ))}
-            </div>
-          ) : null}
+          <Tabs label="Show tasks" value={status} onChange={setStatus} options={statusFilters.map((f) => ({ ...f, count: counts[f.id] }))} />
+          <FilterBar label="Filter tasks" shown={shown.length} total={s.tasks.length} onClear={filtered ? clear : undefined}>
+            <SearchBox label="Search tasks" placeholder="Search tasks" value={query} onChange={setQuery} />
+            <FilterSelect label="Priority" icon={Flag} value={priority || ANY_PRIORITY} any={ANY_PRIORITY} options={PRIORITIES} onChange={(v) => setPriority(v === ANY_PRIORITY ? "" : (v as Priority))} />
+            {usedCategories.length > 1 ? (
+              <FilterSelect label="Category" icon={Layers} value={category || ANY_CATEGORY} any={ANY_CATEGORY} options={usedCategories} optionIcon={(o) => iconOf(o)} onChange={(v) => setCategory(v === ANY_CATEGORY ? "" : v)} />
+            ) : null}
+            {props.length > 1 ? (
+              <FilterSelect
+                label="Property"
+                icon={Building2}
+                value={where ? tidy(props.find((x) => x.id === where)?.street ?? "") : ANY_HOME}
+                any={ANY_HOME}
+                options={props.map((x) => tidy(x.street))}
+                onChange={(v) => setWhere(props.find((x) => tidy(x.street) === v)?.id ?? "")}
+              />
+            ) : null}
+            <SortSelect value={sort} options={SORTS} onChange={setSort} />
+          </FilterBar>
         </div>
       ) : null}
 
@@ -224,14 +211,11 @@ function TasksBody({ s }: { s: AppState }) {
       ) : shown.length ? (
         <div className="space-y-4">
           {groups.map(({ c, list }) => {
-            const Icon = categoryIcon[c] ?? FileText;
             return (
               <section key={c} className={panel} aria-label={c}>
-                <div className="flex items-center gap-3 border-b border-line px-5 py-3">
-                  <span className="flex size-7 items-center justify-center rounded-lg bg-peach text-gold-text">
-                    <Icon aria-hidden="true" className="size-4" />
-                  </span>
-                  <h2 className="flex-1 font-display text-lg">{c}</h2>
+                <div className="flex items-center gap-3 border-b border-line px-5 py-3.5">
+                  <IconTile icon={iconOf(c)} />
+                  <h2 className="flex-1 text-lg font-medium">{c}</h2>
                   <span className="text-xs text-muted">
                     {list.length} {list.length === 1 ? "item" : "items"}
                   </span>
@@ -251,35 +235,13 @@ function TasksBody({ s }: { s: AppState }) {
           <button
             type="button"
             className={cn(btnOutline("sm"), "mt-3")}
-            onClick={() => {
-              setStatus("all");
-              setCategory("");
-              setPriority("");
-              setWhere("");
-            }}
+            onClick={clear}
           >
-            Show all tasks
+            <RotateCcw aria-hidden="true" className="size-3.5" /> Show all tasks
           </button>
         </div>
       )}
     </div>
-  );
-}
-
-function FilterChip({ pressed, onClick, children }: { pressed: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={pressed}
-      onClick={onClick}
-      className={cn(
-        "inline-flex h-10 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors sm:h-8",
-        pressed ? "border-gold bg-peach text-ink" : "border-line bg-white text-body hover:border-rule",
-        focusRing,
-      )}
-    >
-      {children}
-    </button>
   );
 }
 
@@ -298,7 +260,7 @@ function EmptyState({ adding, onAdd }: { adding: boolean; onAdd: () => void }) {
   return (
     <div className={cn(panel, "grid items-center gap-8 p-8 sm:p-10 md:grid-cols-[1fr_220px]")}>
       <div>
-        <h2 className="text-2xl">No tasks yet</h2>
+        <h2 className="text-2xl font-medium">No tasks yet</h2>
         <p className="mt-2 text-sm text-muted">Add jobs like a gutter clean, a lease renewal or a rates payment. Give them a due date and they show on your dashboard when they need you.</p>
         {!adding ? (
           <button type="button" className={cn(btnOutline("md"), "mt-5")} onClick={onAdd}>
@@ -312,6 +274,13 @@ function EmptyState({ adding, onAdd }: { adding: boolean; onAdd: () => void }) {
 }
 
 type TaskValues = { title: string; category: string; due: string; priority: Priority; propertyId?: string };
+
+const taskWords: Record<string, RegExp> = {
+  Compliance: /smoke|safety check|compliance|certificate|pool/i,
+  Lease: /lease|tenant|rent review|renewal/i,
+  Financials: /insurance|tax|bill|invoice|accountant|loan|budget/i,
+  Maintenance: /fix|repair|clean|gutter|leak|paint|plumb|electric|garden/i,
+};
 
 function TaskForm({
   heading,
@@ -354,7 +323,22 @@ function TaskForm({
         onSave({ title: title.trim(), category, due, priority, ...(properties.length ? { propertyId } : {}) });
       }}
     >
-      {!initial ? <h2 className="mb-4 text-xl">{heading}</h2> : null}
+      {!initial ? <h2 className="mb-4 text-xl font-medium">{heading}</h2> : null}
+      {!initial ? (
+        <div className="mb-4">
+          <AiFill
+            example="Clean the gutters by Friday, urgent"
+            onFill={(note) => {
+              const n = readNote(note, "future");
+              if (n.text) setTitle(n.text);
+              if (n.dates[0]) setDue(n.dates[0]);
+              if (n.priority) setPriority(n.priority);
+              setCategory(pickKind(note, taskWords, category));
+              setError("");
+            }}
+          />
+        </div>
+      ) : null}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]">
         <TextField
           label="Task"
@@ -381,10 +365,10 @@ function TaskForm({
       </div>
       <div className="mt-4 flex flex-wrap gap-2">
         <button type="submit" className={gold ? btnGold("md") : btnInk("md")}>
-          {submitLabel}
+          <Check aria-hidden="true" className="size-4" /> {submitLabel}
         </button>
         <button type="button" className={btnGhost("md")} onClick={onCancel}>
-          Cancel
+          <X aria-hidden="true" className="size-4" /> Cancel
         </button>
       </div>
     </form>
@@ -438,15 +422,21 @@ function TaskRow({ t, street, today, soon, onDone, onDelete }: { t: TaskItem; st
       <div className="min-w-0 flex-1">
         <p className={cn("text-sm font-medium", t.done ? "text-muted line-through" : "text-ink")}>{t.title}</p>
         <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted">
-          <Chip tone={prio(t) === "High" ? "danger" : prio(t) === "Medium" ? "gold" : "neutral"}>{prio(t)}</Chip>
-          {street ? <Chip>{street}</Chip> : null}
+          <Badge icon={Flag} tone={prio(t) === "High" ? "danger" : prio(t) === "Medium" ? "gold" : "muted"}>
+            {prio(t)}
+          </Badge>
+          {street ? <Badge icon={MapPin}>{street}</Badge> : null}
           {t.done ? (
             <span className="text-muted">Done</span>
           ) : t.due ? (
             overdue ? (
-              <Chip tone="warning">Overdue · was due {formatDate(t.due)}</Chip>
+              <Badge tone="danger" icon={CircleAlert}>
+                Overdue, was due {formatDate(t.due)}
+              </Badge>
             ) : dueSoon ? (
-              <Chip tone="gold">Due {formatDate(t.due)}</Chip>
+              <Badge tone="gold" icon={Clock}>
+                Due {formatDate(t.due)}
+              </Badge>
             ) : (
               <span>Due {formatDate(t.due)}</span>
             )
@@ -459,10 +449,10 @@ function TaskRow({ t, street, today, soon, onDone, onDelete }: { t: TaskItem; st
           <div role="alertdialog" aria-label={`Delete "${t.title}"?`} className="mt-3 flex flex-wrap items-center gap-2 rounded-[var(--radius)] bg-danger-soft px-3 py-2">
             <span className="mr-1 text-sm font-semibold text-ink">Delete this task?</span>
             <button type="button" className={btnInk("sm")} onClick={onDelete} autoFocus>
-              Yes, delete
+              <Trash2 aria-hidden="true" className="size-3.5" /> Yes, delete
             </button>
             <button type="button" className={btnOutline("sm")} onClick={() => setConfirmDelete(false)}>
-              Cancel
+              <X aria-hidden="true" className="size-3.5" /> Cancel
             </button>
           </div>
         ) : (
@@ -485,7 +475,7 @@ function TaskRow({ t, street, today, soon, onDone, onDelete }: { t: TaskItem; st
                 })
               : null}
             {!t.done ? (
-              <button type="button" className={btnGold("sm")} onClick={onDone}>
+              <button type="button" className={btnSoft("sm")} onClick={onDone}>
                 <Check aria-hidden="true" className="size-4" /> Mark as done<span className="sr-only">: {t.title}</span>
               </button>
             ) : null}

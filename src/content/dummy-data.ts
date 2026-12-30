@@ -1,4 +1,5 @@
 import type {
+  Budget,
   ComplianceItem,
   DocItem,
   ExtraProperty,
@@ -53,6 +54,7 @@ export type SampleSet = {
   photos: PhotoItem[];
   tasks: TaskItem[];
   team: Member[];
+  budgets: Budget[];
 };
 
 /** A full set of sample records for one property, sized to its value so the numbers look right together. */
@@ -86,7 +88,7 @@ export function sampleRecords(p: ExtraProperty, value: number): SampleSet {
       { name: "Priya Nair", email: "priya.nair@example.com", phone: us ? "(555) 010-0177" : "0491 570 156", rent: to(weekly * 0.94, 10), bond: weekly * 4, start: day(-1060), ends: day(-330), status: "Past" as const, notes: "" },
     ]),
     issues: own("issue", [
-      { title: "Leaking kitchen tap", notes: "Drips when turned off. Washer needs replacing.", priority: "Medium" as const, status: "Scheduled" as const, trade: "Plumber", date: day(6) },
+      { title: "Leaking kitchen tap", notes: "Drips when turned off. Washer needs replacing.", priority: "Medium" as const, status: "Scheduled" as const, trade: "Plumber", date: day(6), steps: [{ id: "a", title: "Tell the tenant", done: true }, { id: "b", title: "Plumber visits", done: false }, { id: "c", title: "Check the invoice", done: false }] },
       { title: "Loose fence panel", notes: "Back fence, near the shed.", priority: "Low" as const, status: "Open" as const, trade: "Handyman", date: "" },
     ]),
     repairHistory: own("fixed", [
@@ -98,7 +100,7 @@ export function sampleRecords(p: ExtraProperty, value: number): SampleSet {
       { title: "Replace kitchen tap", trade: "Plumber", amount: 185, date: day(-2), status: "Waiting" as const },
     ]),
     compliance: own("check", [
-      { title: "Smoke alarm check", kind: "Smoke alarm", checked: day(-340), renews: day(25) },
+      { title: "Smoke alarm check", kind: "Smoke alarm", checked: day(-340), renews: day(25), history: [{ id: "a", checked: day(-705), renews: day(-340), notes: "All alarms passed. One battery replaced." }] },
       { title: "Electrical safety check", kind: "Electrical safety", checked: day(-410), renews: day(320) },
       { title: "Building insurance", kind: "Insurance", checked: day(-210), renews: day(155) },
     ]),
@@ -120,6 +122,12 @@ export function sampleRecords(p: ExtraProperty, value: number): SampleSet {
     team: own("member", [
       { name: "Jordan Lee", email: "jordan.lee@example.com", role: "Property manager", status: "Active" as const },
       { name: "Sam Carter", email: "sam.carter@example.com", role: "Tradesperson", status: "Invited" as const },
+    ]),
+    budgets: own("budget", [
+      { category: "Management", amount: to(monthly * 0.07, 10), period: "Monthly" as const, alertAt: 90 },
+      { category: "Loan interest", amount: to((balance * rate) / 1200 + 60, 50), period: "Monthly" as const, alertAt: 90 },
+      { category: "Rates", amount: to(value * 0.0022, 100), period: "Yearly" as const, alertAt: 80 },
+      { category: "Repairs", amount: 1500, period: "Yearly" as const, alertAt: 80 },
     ]),
   };
 }

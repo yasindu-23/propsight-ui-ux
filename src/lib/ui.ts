@@ -17,6 +17,9 @@ export const btnInk = (size: Size = "md") => `${base} ${sizes[size]} ps-btn-ink 
 export const btnOutline = (size: Size = "md") =>
   `${base} ${sizes[size]} ps-btn-outline border border-line bg-white text-ink hover:border-rule`;
 
+/** Soft gold: the main action inside a row, where a full gold button on every row would shout. */
+export const btnSoft = (size: Size = "md") => `${base} ${sizes[size]} bg-peach text-gold-text hover:bg-gold/35`;
+
 export const link =
   "font-semibold text-gold-text underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 rounded-sm";
 

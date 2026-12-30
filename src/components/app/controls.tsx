@@ -189,11 +189,17 @@ export function Dropdown({
   error,
   hideLabel,
   compact,
+  lead,
+  active: on,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   options: readonly string[];
+  /** Icon at the start of the button, for filters. */
+  lead?: React.ReactNode;
+  /** A filter that is on: the button is tinted. */
+  active?: boolean;
   icons?: Record<string, React.ReactNode>;
   placeholder?: string;
   optional?: boolean;
@@ -220,8 +226,8 @@ export function Dropdown({
     // A narrow button (e.g. State) still gets a list wide enough to read.
     const width = Math.max(r.width, 176);
     const left = Math.min(r.left, window.innerWidth - width - 8);
-    // The signed-in app has its own colours and corners, so its lists open inside it.
-    const host = btnRef.current?.closest(".ps-app") ?? document.body;
+    // The signed-in app has its own colours and corners, so its lists open inside it (in a popup, inside the popup).
+    const host = btnRef.current?.closest(".ps-app dialog, .ps-app") ?? document.body;
     setPos(
       up
         ? { left, width, bottom: window.innerHeight - r.top + 6, up, maxH, host }
@@ -300,6 +306,7 @@ export function Dropdown({
         ref={btnRef}
         type="button"
         aria-haspopup="listbox"
+        data-active={on || undefined}
         aria-expanded={open}
         aria-describedby={error ? `${id}-error` : undefined}
         aria-labelledby={`${id}-label ${id}-value`}
@@ -314,10 +321,11 @@ export function Dropdown({
           "flex w-full items-center gap-2.5 rounded-[var(--radius)] border text-left",
           compact ? "h-9 px-3 text-sm" : "h-11 px-3.5 text-base sm:text-[15px]",
           "transition-[border-color,box-shadow] hover:border-rule focus-visible:border-rule focus-visible:outline-none",
-          open ? "border-rule" : error ? "border-danger" : "border-line",
+          open ? "border-rule" : error ? "border-danger" : on ? "border-gold/60" : "border-line",
+          on && "bg-peach/60",
         )}
       >
-        {value && icons?.[value] ? <span className="text-ink">{icons[value]}</span> : null}
+        {value && icons?.[value] ? <span className={on ? "text-gold-text" : "text-ink"}>{icons[value]}</span> : lead ? <span className={on ? "text-gold-text" : "text-muted"}>{lead}</span> : null}
         <span id={`${id}-value`} className={cn("min-w-0 flex-1 truncate", value ? "text-ink" : "text-muted/80")}>
           {value || placeholder}
         </span>

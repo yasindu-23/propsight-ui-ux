@@ -2,15 +2,16 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { User } from "lucide-react";
+import { Bell, Camera, Check, Crown, Globe, KeyRound, Link2, Plug, Save, Scale, ShieldCheck, Trash2, User, UserRound, X, type LucideIcon } from "lucide-react";
 import { BrandMark } from "@/components/app/brand-marks";
 import { ChoiceCard, Dropdown, Switch, TextField } from "@/components/app/controls";
 import { shrinkImage } from "@/components/app/steps/required-steps";
 import { frequencies, topics } from "@/content/onboarding";
 import { plans } from "@/content/site";
-import { initials, update, type AppState } from "@/lib/app-store";
+import { allProperties, initials, update, type AppState } from "@/lib/app-store";
 import { btnGold, btnInk, btnOutline, cn, focusRing, label as labelCls, link, panel } from "@/lib/ui";
 import { AppShell } from "../app-shell";
+import { IconTile } from "../kit";
 import { PageSkeleton } from "../skeletons";
 
 const DIALS = ["AU +61", "US +1", "NZ +64", "UK +44"];
@@ -25,15 +26,16 @@ export function Profile() {
 }
 
 const sections = [
-  { id: "profile", label: "Profile" },
-  { id: "security", label: "Sign-in and security" },
-  { id: "plan", label: "Plan and billing" },
-  { id: "connected", label: "Connected accounts" },
-  { id: "intelligence", label: "Area intelligence" },
-  { id: "notifications", label: "Notifications" },
-  { id: "legal", label: "Legal" },
-  { id: "delete", label: "Delete account" },
+  { id: "profile", label: "Profile", icon: UserRound },
+  { id: "security", label: "Sign-in and security", icon: ShieldCheck },
+  { id: "plan", label: "Plan and billing", icon: Crown },
+  { id: "connected", label: "Connected accounts", icon: Link2 },
+  { id: "intelligence", label: "Area intelligence", icon: Globe },
+  { id: "notifications", label: "Notifications", icon: Bell },
+  { id: "legal", label: "Legal", icon: Scale },
+  { id: "delete", label: "Delete account", icon: Trash2 },
 ] as const;
+const sectionIcon = (id: string): LucideIcon => sections.find((x) => x.id === id)?.icon ?? UserRound;
 
 function ProfileBody({ s }: { s: AppState }) {
   const [active, setActive] = useState<string>(sections[0].id);
@@ -53,8 +55,8 @@ function ProfileBody({ s }: { s: AppState }) {
   }, []);
 
   return (
-    <div className="lg:grid lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-8">
-      <nav aria-label="Profile sections" className="sticky top-16 z-20 -mx-4 mb-6 bg-card px-4 py-2 sm:-mx-8 sm:px-8 lg:top-24 lg:mx-0 lg:mb-0 lg:self-start lg:px-0 lg:py-0">
+    <div className="lg:grid lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-8">
+      <nav aria-label="Profile sections" className="sticky top-16 z-20 -mx-4 mb-6 bg-paper px-4 py-2 sm:-mx-8 sm:px-8 lg:top-24 lg:mx-0 lg:mb-0 lg:self-start lg:px-0 lg:py-0">
         <ul className="flex gap-2 overflow-x-auto lg:flex-col lg:gap-0.5 lg:overflow-visible">
           {sections.map((x) => {
             const on = active === x.id;
@@ -65,13 +67,13 @@ function ProfileBody({ s }: { s: AppState }) {
                   aria-current={on ? "true" : undefined}
                   onClick={() => setActive(x.id)}
                   className={cn(
-                    "flex h-10 items-center whitespace-nowrap rounded-[var(--radius)] px-3 text-sm transition-colors",
+                    "flex h-10 items-center gap-2 whitespace-nowrap rounded-[var(--radius)] px-3 text-sm transition-colors",
                     "border lg:border-0",
                     focusRing,
-                    on ? "border-transparent bg-peach/70 text-ink" : "border-line bg-white text-body hover:text-ink lg:bg-transparent lg:hover:bg-white",
+                    on ? "border-transparent bg-peach/80 font-medium text-ink [&>svg]:text-gold-text" : "border-line bg-white text-body hover:text-ink lg:bg-transparent lg:hover:bg-white",
                   )}
                 >
-                  {x.label}
+                  <x.icon aria-hidden="true" className="size-4" /> {x.label}
                 </a>
               </li>
             );
@@ -82,7 +84,7 @@ function ProfileBody({ s }: { s: AppState }) {
       <div className="min-w-0 space-y-6">
         <ProfileSection s={s} />
         <SecuritySection s={s} />
-        <PlanSection />
+        <PlanSection s={s} />
         <ConnectedSection s={s} />
         <IntelligenceSection s={s} />
         <Section id="notifications" title="Notifications">
@@ -117,10 +119,15 @@ function ProfileBody({ s }: { s: AppState }) {
 function Section({ id, title, text, children }: { id: string; title: string; text?: string; children: React.ReactNode }) {
   return (
     <section id={id} aria-labelledby={`${id}-h`} className={cn(panel, "scroll-mt-36 p-5 sm:p-6 lg:scroll-mt-24")}>
-      <h2 id={`${id}-h`} className="text-xl">
-        {title}
-      </h2>
-      {text ? <p className="mt-1 text-sm text-muted">{text}</p> : null}
+      <div className="flex items-center gap-3">
+        <IconTile icon={sectionIcon(id)} size="md" />
+        <div>
+          <h2 id={`${id}-h`} className="text-xl font-medium leading-tight">
+            {title}
+          </h2>
+          {text ? <p className="mt-0.5 text-sm text-muted">{text}</p> : null}
+        </div>
+      </div>
       <div className="mt-5">{children}</div>
     </section>
   );
@@ -172,19 +179,19 @@ function ProfileSection({ s }: { s: AppState }) {
           )}
           <div className="flex flex-wrap items-center gap-2">
             <label className={cn(btnOutline("sm"), "cursor-pointer focus-within:ring-2 focus-within:ring-gold")}>
-              {photo ? "Change photo" : "Add a photo"}
+              <Camera aria-hidden="true" className="size-4" /> {photo ? "Change photo" : "Add a photo"}
               <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => onPhoto(e.target.files?.[0])} />
             </label>
             {photo ? (
               <button
                 type="button"
-                className={cn("text-xs text-muted underline-offset-4 hover:text-ink hover:underline", focusRing)}
+                className={cn("inline-flex items-center gap-1 text-xs text-muted underline-offset-4 hover:text-ink hover:underline", focusRing)}
                 onClick={() => {
                   setPhoto(null);
                   touched();
                 }}
               >
-                Remove photo
+                <Trash2 aria-hidden="true" className="size-3.5" /> Remove photo
               </button>
             ) : null}
           </div>
@@ -240,7 +247,7 @@ function ProfileSection({ s }: { s: AppState }) {
 
         <div className="flex items-center gap-3">
           <button type="submit" className={btnGold("md")}>
-            Save profile
+            <Save aria-hidden="true" className="size-4" /> Save profile
           </button>
           <p role="status" className="text-sm text-gold-text">
             {saved ? "Saved." : ""}
@@ -289,7 +296,7 @@ function SecuritySection({ s }: { s: AppState }) {
         }}
         className="mt-6 border-t border-line pt-5"
       >
-        <h3 className="text-sm font-semibold">Change password</h3>
+        <h3 className="text-base font-medium">Change password</h3>
         <div className="mt-3 grid gap-4 sm:grid-cols-3">
           <TextField label="Current password" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
           <TextField label="New password" type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />
@@ -297,7 +304,7 @@ function SecuritySection({ s }: { s: AppState }) {
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <button type="submit" className={btnInk("md")}>
-            Change password
+            <KeyRound aria-hidden="true" className="size-4" /> Change password
           </button>
           <p role="status" className={cn("text-sm", error ? "font-medium text-danger" : "text-muted")}>
             {error || (done ? "Demo: your password was not changed. The real app would email you to confirm." : "")}
@@ -310,7 +317,36 @@ function SecuritySection({ s }: { s: AppState }) {
 
 /* ---------- Plan and billing ---------- */
 
-function PlanSection() {
+/** What the trial includes, and how much of it is used. */
+function Usage({ s }: { s: AppState }) {
+  const mb = s.documents.reduce((n, d) => n + d.size, 0) / 1_000_000;
+  const rows = [
+    { label: "Properties", used: allProperties(s).length, limit: 10, text: (n: number) => String(n) },
+    { label: "Document storage", used: mb, limit: 1000, text: (n: number) => (n >= 1000 ? `${n / 1000} GB` : `${n < 1 ? n.toFixed(1) : Math.round(n)} MB`) },
+    { label: "People with access", used: s.team.length + (s.accountant.invited ? 1 : 0), limit: 5, text: (n: number) => String(n) },
+  ];
+  return (
+    <div className="mt-6">
+      <h3 className="text-lg font-medium">What you&apos;ve used</h3>
+      <dl className="mt-3 grid gap-5 sm:grid-cols-3">
+        {rows.map((r) => (
+          <div key={r.label}>
+            <dt className="text-sm text-muted">{r.label}</dt>
+            <dd className="mt-0.5 text-sm">
+              <span className="font-display text-xl">{r.text(r.used)}</span> of {r.text(r.limit)}
+            </dd>
+            <dd aria-hidden="true" className="mt-2 h-1.5 overflow-hidden rounded-full bg-sand">
+              <div className="h-full rounded-full bg-gold" style={{ width: `${Math.min(100, Math.max(2, (r.used / r.limit) * 100))}%` }} />
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-3 text-xs text-muted">Limits shown are examples for this demo.</p>
+    </div>
+  );
+}
+
+function PlanSection({ s }: { s: AppState }) {
   const [picked, setPicked] = useState<string | null>(null);
   return (
     <Section id="plan" title="Plan and billing">
@@ -328,15 +364,15 @@ function PlanSection() {
           const on = picked === p.id;
           return (
             <li key={p.id} className={cn("flex flex-col rounded-[var(--radius)] border p-4", on ? "border-transparent bg-peach/70" : "border-line bg-white")}>
-              <p className="text-base font-semibold text-ink">{p.name}</p>
+              <p className="font-display text-lg text-ink">{p.name}</p>
               <p className="mt-1 text-ink">
-                <span className="text-2xl font-semibold tabular-nums">A${p.quarterly}</span>
+                <span className="font-display text-2xl">A${p.quarterly}</span>
                 <span className="text-xs text-muted"> per quarter</span>
               </p>
               <p className="mt-1 text-xs text-muted">{p.properties}</p>
               <p className="mt-2 flex-1 text-xs text-muted">{p.forWho}</p>
               <button type="button" className={cn(btnOutline("sm"), "mt-4 w-full")} aria-pressed={on} onClick={() => setPicked(p.id)}>
-                {on ? "Picked" : `Choose ${p.name}`}
+                {on ? <Check aria-hidden="true" className="size-4 text-gold-text" /> : <Crown aria-hidden="true" className="size-4 text-gold-text" />} {on ? "Picked" : `Choose ${p.name}`}
               </button>
             </li>
           );
@@ -345,6 +381,7 @@ function PlanSection() {
       <p role="status" className="mt-3 text-xs text-muted">
         {picked ? `Demo: no payment taken. ${plans.find((p) => p.id === picked)?.name} is shown as your pick only.` : "Prices in Australian dollars. No card needed during the trial."}
       </p>
+      <Usage s={s} />
     </Section>
   );
 }
@@ -367,7 +404,7 @@ function ConnectedSection({ s }: { s: AppState }) {
         <p className="text-sm text-muted">Nothing connected yet.</p>
       )}
       <Link href="/integrations" className={cn(btnOutline("md"), "mt-4")}>
-        Manage integrations
+        <Plug aria-hidden="true" className="size-4" /> Manage integrations
       </Link>
     </Section>
   );
@@ -435,7 +472,7 @@ function DeleteSection() {
     <Section id="delete" title="Delete account" text="Removes your property, documents, photos and settings for good. This can't be undone.">
       {!open ? (
         <button type="button" className={cn(btnOutline("md"), "text-danger")} onClick={() => setOpen(true)}>
-          Delete my account
+          <Trash2 aria-hidden="true" className="size-4" /> Delete my account
         </button>
       ) : (
         <form
@@ -458,7 +495,7 @@ function DeleteSection() {
           />
           <div className="flex flex-wrap gap-3">
             <button type="submit" disabled={!ok} className={cn(btnOutline("md"), "text-danger")}>
-              Delete account
+              <Trash2 aria-hidden="true" className="size-4" /> Delete account
             </button>
             <button
               type="button"
@@ -469,7 +506,7 @@ function DeleteSection() {
                 setDone(false);
               }}
             >
-              Cancel
+              <X aria-hidden="true" className="size-4" /> Cancel
             </button>
           </div>
           <p role="status" className="text-xs text-muted">

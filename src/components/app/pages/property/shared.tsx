@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Pencil, Trash2 } from "lucide-react";
+import { Check, Pencil, Trash2, X } from "lucide-react";
 import type { AppState, ExtraProperty } from "@/lib/app-store";
 import { btnGold, btnInk, btnOutline, cn, focusRing, panel } from "@/lib/ui";
 
@@ -10,8 +10,8 @@ import { btnGold, btnInk, btnOutline, cn, focusRing, panel } from "@/lib/ui";
 export type SectionProps = { s: AppState; p: ExtraProperty; pid: string };
 
 export const formPanel = cn(panel, "grid grid-cols-1 gap-3 bg-card p-4 sm:grid-cols-2");
-const iconBtn = cn("inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-card hover:text-ink sm:size-8", focusRing);
-export const textBtn = cn("h-10 rounded-lg px-3 text-sm text-muted hover:text-ink sm:h-8 sm:text-xs", focusRing);
+export const iconBtn = cn("inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-card hover:text-ink sm:size-8", focusRing);
+export const textBtn = cn("inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-sm text-muted transition-colors hover:bg-card hover:text-ink sm:h-8 sm:px-2.5 sm:text-xs", focusRing);
 
 /** Reads "1,250" or "$1,250.50" as a number; anything else is 0. */
 export const toNumber = (v: string) => parseFloat(v.replace(/[^\d.]/g, "")) || 0;
@@ -26,11 +26,11 @@ export function RowActions({ name, onEdit, onDelete }: { name: string; onEdit?: 
     <span className="flex shrink-0 items-center">
       {onEdit ? (
         <button type="button" className={iconBtn} onClick={onEdit} aria-label={`Edit ${name}`} title="Edit">
-          <Pencil aria-hidden="true" className="size-3.5" />
+          <Pencil aria-hidden="true" className="size-4" />
         </button>
       ) : null}
       <button type="button" className={cn(iconBtn, "hover:text-danger")} onClick={onDelete} aria-label={`Delete ${name}`} title="Delete">
-        <Trash2 aria-hidden="true" className="size-3.5" />
+        <Trash2 aria-hidden="true" className="size-4" />
       </button>
     </span>
   );
@@ -42,10 +42,10 @@ export function ConfirmDelete({ what, onYes, onNo }: { what: string; onYes: () =
     <div role="group" aria-label={`Delete this ${what}?`} className="flex flex-wrap items-center gap-2 rounded-lg bg-peach px-3 py-2">
       <span className="mr-auto text-sm font-medium">Delete this {what}?</span>
       <button type="button" className={btnInk("sm")} onClick={onYes}>
-        Yes, delete
+        <Trash2 aria-hidden="true" className="size-3.5" /> Yes, delete
       </button>
       <button type="button" className={btnOutline("sm")} onClick={onNo}>
-        Cancel
+        <X aria-hidden="true" className="size-3.5" /> Cancel
       </button>
     </div>
   );
@@ -56,10 +56,10 @@ export function FormButtons({ save, onCancel }: { save: string; onCancel: () => 
   return (
     <div className="flex flex-wrap items-center gap-2 sm:col-span-full">
       <button type="submit" className={btnGold("md")}>
-        {save}
+        <Check aria-hidden="true" className="size-4" /> {save}
       </button>
       <button type="button" className={textBtn} onClick={onCancel}>
-        Cancel
+        <X aria-hidden="true" className="size-3.5" /> Cancel
       </button>
     </div>
   );

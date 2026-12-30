@@ -1,15 +1,16 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ImageIcon, Upload } from "lucide-react";
+import { CalendarDays, ImageIcon, RotateCcw, Upload, Wrench } from "lucide-react";
 import { ofProperty, uid, update, type PhotoItem } from "@/lib/app-store";
-import { btnGold, cn, panel } from "@/lib/ui";
-import { Empty, Tabs } from "../../kit";
+import { btnGold, btnOutline, cn, panel } from "@/lib/ui";
+import { Empty, FilterBar, PageHead, SearchBox, SortSelect, Tabs } from "../../kit";
 import { tidy } from "../../steps/report-personal";
 import { shrinkImage } from "../../steps/required-steps";
 import { ConfirmDelete, RowActions, type SectionProps } from "./shared";
 
 type Album = NonNullable<PhotoItem["album"]>;
+const SORTS = ["Oldest first", "Newest first", "Name A to Z"] as const;
 /** Photos added before albums existed belong to Annual. */
 const albumOf = (x: PhotoItem): Album => x.album ?? "Annual";
 
@@ -19,7 +20,13 @@ export function Gallery({ s, p, pid }: SectionProps) {
   const [deleting, setDeleting] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const all = ofProperty(s.photos, pid);
-  const photos = all.filter((x) => albumOf(x) === album);
+  const inAlbum = all.filter((x) => albumOf(x) === album);
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<string>(SORTS[0]);
+  const q = query.trim().toLowerCase();
+  const photos = inAlbum.filter((x) => !q || x.name.toLowerCase().includes(q));
+  if (sort === "Newest first") photos.reverse();
+  if (sort === "Name A to Z") photos.sort((a, b) => a.name.localeCompare(b.name));
 
   async function add(files: File[]) {
     if (!files.length) return;
@@ -32,10 +39,7 @@ export function Gallery({ s, p, pid }: SectionProps) {
 
   return (
     <div className="space-y-4 sm:space-y-5">
-      <div className={cn(panel, "flex flex-wrap items-center justify-between gap-3 p-4")}>
-        <h2 className="flex items-center gap-2 text-sm font-semibold">
-          <ImageIcon aria-hidden="true" className="size-4 text-gold" /> Picture albums · {tidy(p.street)}
-        </h2>
+      <div>
         <input
           ref={fileRef}
           type="file"
@@ -49,17 +53,30 @@ export function Gallery({ s, p, pid }: SectionProps) {
             e.target.value = "";
           }}
         />
-        <button type="button" className={btnGold("sm")} disabled={busy} onClick={() => fileRef.current?.click()}>
-          <Upload aria-hidden="true" className="size-3.5" /> {busy ? "Adding pictures…" : "Add pictures"}
-        </button>
+        <PageHead
+          icon={ImageIcon}
+          title="Picture albums"
+          text={tidy(p.street)}
+          right={
+            <button type="button" className={btnGold("md")} disabled={busy} onClick={() => fileRef.current?.click()}>
+              <Upload aria-hidden="true" className="size-4" /> {busy ? "Adding pictures…" : "Add pictures"}
+            </button>
+          }
+        />
       </div>
 
-      <Tabs label="Album" value={album} onChange={setAlbum} options={(["Annual", "Maintenance"] as const).map((a) => ({ id: a, label: a, count: all.filter((x) => albumOf(x) === a).length }))} />
+      <Tabs label="Album" value={album} onChange={setAlbum} options={(["Annual", "Maintenance"] as const).map((a) => ({ id: a, label: a, icon: a === "Annual" ? CalendarDays : Wrench, count: all.filter((x) => albumOf(x) === a).length }))} />
+      {inAlbum.length > 1 ? (
+        <FilterBar label="Filter pictures" shown={photos.length} total={inAlbum.length} onClear={q ? () => setQuery("") : undefined}>
+          <SearchBox label="Search pictures" placeholder="Search pictures by name" value={query} onChange={setQuery} />
+          <SortSelect value={sort} options={SORTS} onChange={setSort} />
+        </FilterBar>
+      ) : null}
 
       {photos.length ? (
         <section aria-label={`${album} album`} className={panel}>
           <div className="border-b border-line px-5 py-3">
-            <h3 className="font-display text-lg">{album === "Annual" ? "Annual pictures" : "Maintenance pictures"}</h3>
+            <h3 className="text-lg font-medium">{album === "Annual" ? "Annual pictures" : "Maintenance pictures"}</h3>
             <p className="text-xs text-muted">
               {photos.length} {photos.length === 1 ? "picture" : "pictures"}
             </p>
@@ -96,6 +113,12 @@ export function Gallery({ s, p, pid }: SectionProps) {
             ))}
           </ul>
         </section>
+      ) : q ? (
+        <Empty icon={ImageIcon} title="No pictures match" text="Try another name.">
+          <button type="button" className={btnOutline("sm")} onClick={() => setQuery("")}>
+            <RotateCcw aria-hidden="true" className="size-3.5" /> Clear filters
+          </button>
+        </Empty>
       ) : (
         <Empty icon={ImageIcon} title={`No ${album.toLowerCase()} pictures yet`} text={album === "Annual" ? "Pictures help with insurance claims and bond disputes." : "Keep before and after pictures of repairs here."} />
       )}

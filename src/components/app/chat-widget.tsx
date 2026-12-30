@@ -83,7 +83,7 @@ export function ChatWidget({ s }: { s: AppState }) {
             <Sparkles aria-hidden="true" className="size-5" />
           </span>
           <div className="min-w-0 flex-1">
-            <h2 className="text-base font-semibold leading-tight">Propsights Assistant</h2>
+            <h2 className="text-lg font-medium leading-tight">Propsights Assistant</h2>
             <p className="mt-0.5 truncate text-[13px] text-muted">Answers from your records</p>
           </div>
           <div className="flex shrink-0 items-center">
@@ -178,7 +178,7 @@ export function ChatWidget({ s }: { s: AppState }) {
                 }}
                 className="field-sizing-content max-h-36 min-h-10 min-w-0 flex-1 resize-none bg-transparent py-2 text-base placeholder:text-muted/80 focus:outline-none sm:text-[15px]"
               />
-              <button type="submit" aria-label="Send message" disabled={busy || !q.trim()} className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl bg-gold text-white transition-colors hover:bg-gold-hover disabled:bg-paper disabled:text-muted", focusRing)}>
+              <button type="submit" aria-label="Send message" disabled={busy || !q.trim()} className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl bg-gold text-ink transition-colors hover:bg-gold-hover disabled:bg-paper disabled:text-muted", focusRing)}>
                 <Send aria-hidden="true" className="size-4" />
               </button>
             </div>
@@ -192,7 +192,7 @@ export function ChatWidget({ s }: { s: AppState }) {
         aria-label="Open chat"
         aria-expanded={open}
         onClick={show}
-        className={cn("ps-chat-button fixed bottom-5 right-5 z-40 flex size-14 items-center justify-center rounded-full bg-gold text-white hover:bg-gold-hover sm:bottom-6 sm:right-6 print:hidden", focusRing, open && "is-hidden")}
+        className={cn("ps-chat-button fixed bottom-5 right-5 z-40 flex size-14 items-center justify-center rounded-full bg-gold text-ink hover:bg-gold-hover sm:bottom-6 sm:right-6 print:hidden", focusRing, open && "is-hidden")}
       >
         <MessageCircle aria-hidden="true" className="size-6" />
       </button>
@@ -204,7 +204,7 @@ function Bubble({ from, children }: { from: Msg["role"]; children: React.ReactNo
   const user = from === "user";
   return (
     <li className={cn("flex", user && "justify-end")}>
-      <div className={cn("max-w-[85%] whitespace-pre-line rounded-2xl px-4 py-2.5 text-[15px] leading-relaxed", user ? "rounded-br-md bg-gold text-white" : "rounded-bl-md border border-line bg-white")}>
+      <div className={cn("max-w-[85%] whitespace-pre-line rounded-2xl px-4 py-2.5 text-[15px] leading-relaxed", user ? "rounded-br-md bg-gold text-ink" : "rounded-bl-md border border-line bg-white")}>
         <span className="sr-only">{user ? "You: " : "Propsights: "}</span>
         {children}
       </div>

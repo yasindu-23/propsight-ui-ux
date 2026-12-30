@@ -55,9 +55,9 @@ export function PropertyTabs({ s, p, tab }: { s: AppState; p: ExtraProperty; tab
               ref={tab === t.tab ? current : undefined}
               href={sectionHref(p.id, t.tab)}
               aria-current={tab === t.tab ? "page" : undefined}
-              className={cn("-mb-px flex h-11 items-center whitespace-nowrap border-b-2 px-3 text-sm", focusRing, tab === t.tab ? "border-gold font-medium text-gold-text" : "border-transparent text-muted")}
+              className={cn("-mb-px flex h-11 items-center gap-1.5 whitespace-nowrap border-b-2 px-3 text-sm", focusRing, tab === t.tab ? "border-gold font-medium text-gold-text" : "border-transparent text-muted")}
             >
-              {t.label}
+              <t.icon aria-hidden="true" className="size-4" /> {t.label}
             </Link>
           ))}
         </nav>

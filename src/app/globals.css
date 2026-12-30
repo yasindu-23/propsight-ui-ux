@@ -1124,30 +1124,60 @@ input[type="radio"] {
 }
 
 /* ───────────── Signed-in app theme (owner, 30 Dec 2026) ─────────────
-   Staging's cream, rounded look. Only the app shell carries .ps-app, so the landing pages, setup steps,
-   AI report and welcome popup keep the tokens at the top of this file. */
+   Colours: staging's own (its styles.css), as the owner asked: cream canvas, its orange on main buttons, warm borders.
+   Dark Grey text from the Brand Style Guide. The orange is never a text colour (2.9:1 on white), and text on it is dark
+   (5:1; staging's white text is 2.9:1). There is no green; red is only for errors, overdue items and deleting.
+   Only the app shell carries .ps-app, so the landing pages, setup steps, AI report and welcome popup are untouched. */
 .ps-app {
-  --card: oklch(97.5% 0.012 85); /* cream canvas, sidebar, header */
-  --sand: oklch(97.5% 0.012 85);
-  --paper: oklch(94% 0.015 85);
-  --stone: oklch(91% 0.02 85);
-  --ink: oklch(20% 0.025 250);
-  --body: oklch(37% 0.02 250);
-  --muted: oklch(48% 0.02 250);
-  --gold: oklch(68% 0.13 65);
-  --gold-hover: oklch(62% 0.125 62);
-  --gold-text: oklch(52% 0.11 58);
-  --peach: oklch(94.5% 0.032 72);
-  --line: oklch(89% 0.018 80);
-  --rule: oklch(79% 0.03 80);
+  --ink: #23282f; /* Dark Grey */
+  --ink-soft: #4f5359;
+  --body: #23282f;
+  --muted: #4f5359; /* second text (7.2:1 on the cream) */
+  --gold: #cf8634; /* staging primary */
+  --gold-hover: #d39147; /* staging primary at 90% */
+  --gold-text: #23282f;
+  --peach: #f4e5d2; /* staging primary at 15% on the cream: active menu, icon tiles */
+  --paper: #faf6ee; /* staging background: canvas, menu, header */
+  --card: #faf6ee; /* boxes inside a white card, hover */
+  --sand: #f0ebe0; /* staging muted: tracks, plain badges */
+  --stone: #d8cfbd;
+  --line: #e1dace; /* staging border */
+  --rule: #c4b79f;
+  --success: #23282f;
+  --success-text: #23282f;
+  --success-soft: #f0ebe0;
+  --warning: #23282f;
+  --warning-soft: #f4e5d2;
   --radius: 0.75rem;
-  --font-heading: var(--font-instrument);
   color: var(--ink);
-  font-synthesis-weight: none; /* Instrument Serif has one weight: never fake a bold */
 }
-@layer base {
-  .ps-app :is(h1, h2, h3) {
-    font-family: var(--font-body), system-ui, sans-serif;
+@layer components {
+  /* Lora for titles and figures, at the landing page's weight. */
+  .ps-app .font-display {
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    font-variant-numeric: lining-nums;
+  }
+}
+/* One icon weight everywhere, a little finer than Lucide's default (ticks that ask for 3 keep it). */
+.ps-app .lucide[stroke-width="2"] {
+  stroke-width: 1.8;
+}
+/* Dropdowns and filters are white, so they read as controls on the cream canvas. */
+.ps-app button[aria-haspopup="listbox"]:not([data-active]) {
+  background: #fff;
+}
+/* Second buttons wear the canvas cream, as on staging. */
+.ps-app .ps-btn-outline {
+  background: var(--paper);
+}
+/* On a cream box they turn white, so they still stand out. */
+.ps-app .bg-card .ps-btn-outline {
+  background: #fff;
+}
+@media (hover: hover) and (pointer: fine) {
+  .ps-app .ps-btn.ps-btn-outline:hover:not(:disabled) {
+    background: var(--peach);
   }
 }
 .ps-app .ps-panel {
@@ -1176,9 +1206,6 @@ input[type="radio"] {
   .ps-app textarea {
     font-size: 0.875rem;
   }
-}
-.ps-app .ps-btn-gold {
-  color: #fff;
 }
 
 /* Chat bot: the panel slides in from the right, the round button steps aside. */

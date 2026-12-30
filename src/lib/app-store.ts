@@ -39,19 +39,23 @@ type Owned = {
   /** From src/content/dummy-data.ts, not entered by the user. Editing a record makes it theirs. */
   sample?: boolean;
 };
-export type DocItem = Owned & { name: string; kind: string; size: number };
+/** `tenantId`: a tenant's own papers. `sharedWith`: emails of the people who may read it. */
+export type DocItem = Owned & { name: string; kind: string; size: number; tenantId?: string; sharedWith?: string[] };
 export type PhotoItem = Owned & { name: string; src: string | null; album?: "Annual" | "Maintenance" };
-export type ComplianceItem = Owned & { title: string; kind: string; checked: string; renews: string };
+/** `history`: earlier checks, newest first (added each time one is marked as complete). */
+export type ComplianceItem = Owned & { title: string; kind: string; checked: string; renews: string; notes?: string; history?: { id: string; checked: string; renews: string; notes: string }[] };
 export type Priority = "High" | "Medium" | "Low";
 /** priority is optional so tasks saved before it existed still load (they count as Medium). */
 export type TaskItem = Owned & { title: string; category: string; due: string; done: boolean; priority?: Priority };
 export type AreaReport = { id: string; propertyId: string; date: string; topics: string[]; auto: boolean };
 /** Repairs. `issues` holds the open ones, `repairHistory` the finished ones. */
-export type IssueItem = Owned & { title: string; notes: string; priority?: Priority; status?: "Open" | "Scheduled" | "Done"; trade?: string; date?: string; cost?: number };
+export type IssueItem = Owned & { title: string; notes: string; priority?: Priority; status?: "Open" | "Scheduled" | "Done"; trade?: string; date?: string; cost?: number; steps?: { id: string; title: string; done: boolean }[] };
 export type Quote = Owned & { title: string; trade: string; amount: number; date: string; status: "Waiting" | "Accepted" | "Declined" };
 /** One line of income or expense. */
-export type Txn = Owned & { kind: "income" | "expense"; what: string; category: string; amount: number; date: string };
-export type Loan = Owned & { lender: string; original: number; balance: number; rate: number; repayment: number; started: string };
+export type Txn = Owned & { kind: "income" | "expense"; what: string; category: string; amount: number; date: string; party?: string; repeats?: string; deductible?: boolean };
+export type Loan = Owned & { lender: string; original: number; balance: number; rate: number; repayment: number; started: string; repayments?: { id: string; date: string; amount: number; interest: number }[] };
+/** A spending limit for one expense category. `alertAt` is the share of it (%) where it starts to warn. */
+export type Budget = Owned & { category: string; amount: number; period: "Monthly" | "Yearly"; alertAt: number };
 export type Tenant = Owned & { name: string; email: string; phone: string; rent: number; bond: number; start: string; ends: string; status: "Current" | "Past"; notes: string };
 export type Member = Owned & { name: string; email: string; role: string; status: "Active" | "Invited" };
 
@@ -78,6 +82,8 @@ export type AppState = {
   property: Property | null;
   /** More properties, added from the sidebar switcher. */
   extraProperties: ExtraProperty[];
+  /** Properties put away: kept with their records, but out of every list and total. */
+  archived: string[];
   /** The property the sidebar shows sections for. */
   activePropertyId: string;
   /** Features the user has opened since they unlocked (their "New" label goes away). */
@@ -99,6 +105,7 @@ export type AppState = {
   loans: Loan[];
   tenants: Tenant[];
   team: Member[];
+  budgets: Budget[];
   /** Properties whose empty sections were already filled with sample records (it happens once each). */
   sampledFor: string[];
   /** The user removed the sample records: never add them again. */
@@ -134,6 +141,7 @@ export const emptyState = (): AppState => ({
   referral: "",
   property: null,
   extraProperties: [],
+  archived: [],
   activePropertyId: "main",
   seenFeatures: [],
   areaReports: {},
@@ -151,6 +159,7 @@ export const emptyState = (): AppState => ({
   loans: [],
   tenants: [],
   team: [],
+  budgets: [],
   sampledFor: [],
   samplesOff: false,
   intelligence: { on: false, topics: [], frequency: "Monthly" },
@@ -312,13 +321,29 @@ export const addressLine = (p: Property) => `${p.street}, ${p.suburb} ${p.state}
 
 export const MAIN_PROPERTY = "main";
 
-/** Every property, first one first, each with its id. */
-export function allProperties(s: AppState): ExtraProperty[] {
-  return [...(s.property ? [{ ...s.property, id: MAIN_PROPERTY }] : []), ...s.extraProperties];
+const everyProperty = (s: AppState): ExtraProperty[] => [...(s.property ? [{ ...s.property, id: MAIN_PROPERTY }] : []), ...s.extraProperties];
+
+/** Every property in use, first one first, each with its id. Archived ones are left out. */
+export const allProperties = (s: AppState) => everyProperty(s).filter((p) => !s.archived.includes(p.id));
+export const archivedProperties = (s: AppState) => everyProperty(s).filter((p) => s.archived.includes(p.id));
+
+/** Puts a property away, or brings it back. Its records stay as they are. */
+export function setArchived(id: string, on: boolean) {
+  update((s) => {
+    const archived = on ? [...s.archived.filter((x) => x !== id), id] : s.archived.filter((x) => x !== id);
+    const next = allProperties({ ...s, archived })[0]?.id ?? MAIN_PROPERTY;
+    return { archived, activePropertyId: on && s.activePropertyId === id ? next : s.activePropertyId };
+  });
+}
+
+/** The state without the records of archived properties, for lists and totals across the portfolio. */
+export function activeRecords(s: AppState): AppState {
+  if (!s.archived.length) return s;
+  return { ...s, ...mapRecords(s, (l) => l.filter((x) => !s.archived.includes(x.propertyId ?? MAIN_PROPERTY))) };
 }
 
 export function getProperty(s: AppState, id: string): ExtraProperty | null {
-  return allProperties(s).find((p) => p.id === id) ?? null;
+  return everyProperty(s).find((p) => p.id === id) ?? null;
 }
 
 /** Records that belong to one property (records without a propertyId belong to the first). */
@@ -340,7 +365,8 @@ export function removeProperty(id: string) {
   if (id === MAIN_PROPERTY) return;
   update((s) => ({
     ...mapRecords(s, (l) => l.filter((x) => x.propertyId !== id)),
-    sampledFor: s.sampledFor.filter((x) => x !== id),
+    sampledFor: s.sampledFor.filter((x) => x !== id && x !== budgetsOf(id)),
+    archived: s.archived.filter((x) => x !== id),
     extraProperties: s.extraProperties.filter((x) => x.id !== id),
     activePropertyId: s.activePropertyId === id ? MAIN_PROPERTY : s.activePropertyId,
   }));
@@ -348,7 +374,7 @@ export function removeProperty(id: string) {
 
 /* ---------- Sample records (src/content/dummy-data.ts) ---------- */
 
-const RECORDS = ["transactions", "loans", "tenants", "issues", "repairHistory", "quotes", "compliance", "documents", "photos", "tasks", "team"] as const satisfies readonly (keyof SampleSet)[];
+const RECORDS = ["transactions", "loans", "tenants", "issues", "repairHistory", "quotes", "compliance", "documents", "photos", "tasks", "team", "budgets"] as const satisfies readonly (keyof SampleSet)[];
 type Lists = Record<(typeof RECORDS)[number], Owned[]>;
 
 /** Runs the same change over every record list. */
@@ -356,17 +382,19 @@ function mapRecords(s: AppState, change: (list: Owned[], key: (typeof RECORDS)[n
   return Object.fromEntries(RECORDS.map((k) => [k, change(s[k], k)])) as Lists as SampleSet;
 }
 
-export const needsSamples = (s: AppState) => s.setupDone && !s.samplesOff && allProperties(s).some((p) => !s.sampledFor.includes(p.id));
+/** Budgets came later (30 Dec 2026), so accounts filled before that get just those. */
+const budgetsOf = (id: string) => `${id}:budgets`;
+export const needsSamples = (s: AppState) => s.setupDone && !s.samplesOff && allProperties(s).some((p) => !s.sampledFor.includes(p.id) || !s.sampledFor.includes(budgetsOf(p.id)));
 export const hasSamples = (s: AppState) => RECORDS.some((k) => s[k].some((x) => x.sample));
 
 /** Fills only the sections the user left empty, once per property. What they entered is never changed. */
 export function fillSamples(valueOf: (p: ExtraProperty) => number) {
   update((s) => {
-    const fresh = allProperties(s).filter((p) => !s.sampledFor.includes(p.id));
-    const sets = fresh.map((p) => ({ id: p.id, set: sampleRecords(p, valueOf(p)) }));
+    const fresh = allProperties(s).filter((p) => !s.sampledFor.includes(p.id) || !s.sampledFor.includes(budgetsOf(p.id)));
+    const sets = fresh.map((p) => ({ id: p.id, set: sampleRecords(p, valueOf(p)), only: s.sampledFor.includes(p.id) ? "budgets" : null }));
     return {
-      ...mapRecords(s, (list, key) => sets.reduce((all, { id, set }) => (ofProperty(list, id).length ? all : [...all, ...set[key]]), list)),
-      sampledFor: [...s.sampledFor, ...fresh.map((p) => p.id)],
+      ...mapRecords(s, (list, key) => sets.reduce((all, { id, set, only }) => (ofProperty(list, id).length || (only && only !== key) ? all : [...all, ...set[key]]), list)),
+      sampledFor: [...new Set([...s.sampledFor, ...fresh.flatMap((p) => [p.id, budgetsOf(p.id)])])],
     };
   });
 }

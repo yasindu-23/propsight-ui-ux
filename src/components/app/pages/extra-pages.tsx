@@ -2,13 +2,15 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowRight, Check, Copy, Inbox, Mail, Plus, Star, X } from "lucide-react";
+import { ArrowRight, Banknote, Check, Compass, Copy, GitCompareArrows, GraduationCap, House, Inbox, KeyRound, MapPin, Percent, Plus, RotateCcw, Star, Tag, Target, TrainFront, TrendingUp, Umbrella, X, type LucideIcon } from "lucide-react";
 import { Chip, Switch } from "@/components/app/controls";
 import { Illustration } from "@/components/illustration";
 import { sampleMail, sampleSuburbs } from "@/content/dummy-data";
 import { firstName, formatMoney, inviteLink, type AppState } from "@/lib/app-store";
+import { iconOf } from "@/lib/icons";
 import { btnGold, btnOutline, cn, focusRing, input, panel } from "@/lib/ui";
 import { AppShell } from "../app-shell";
+import { Badge, FilterBar, FilterSelect, IconTile, SearchBox, SectionTitle, SortSelect, Tabs, Modal, moreLink } from "../kit";
 import { PageSkeleton } from "../skeletons";
 
 /*
@@ -29,12 +31,21 @@ function AiInbox({ s }: { s: AppState }) {
   const name = (s.session?.email ?? "you").split("@")[0].replace(/[^a-z0-9]/gi, "").toLowerCase() || "you";
   const address = `${name}@inbox.propsights.demo`;
   const country = s.property?.country ?? "AU";
+  const [folder, setFolder] = useState("All");
+  const [query, setQuery] = useState("");
+  const q = query.trim().toLowerCase();
+  const folders = ["All", ...new Set(sampleMail.map((m) => m.filed))];
+  const mail = sampleMail.filter((m) => (folder === "All" || m.filed === folder) && (!q || `${m.subject} ${m.from}`.toLowerCase().includes(q)));
+  const clear = () => {
+    setFolder("All");
+    setQuery("");
+  };
 
   return (
     <div className="space-y-6">
       <section className={cn(panel, "grid items-center gap-6 p-6 sm:p-8 md:grid-cols-[1fr_240px]")}>
         <div>
-          <h2 className="font-display text-2xl">Your own inbox for property mail</h2>
+          <h2 className="text-2xl font-medium sm:text-[1.75rem]">Your own inbox for property mail</h2>
           <p className="mt-2 max-w-[60ch] text-sm text-muted">
             Forward bills, receipts and notices to one address. Propsights reads each one, files it with your property and adds any due date to your tasks.
           </p>
@@ -48,7 +59,7 @@ function AiInbox({ s }: { s: AppState }) {
       {on ? (
         <>
           <section className={cn(panel, "p-6")} aria-label="Your inbox address">
-            <h3 className="text-sm font-semibold">Your inbox address</h3>
+            <SectionTitle icon={Inbox} title="Your inbox address" />
             <div className="mt-3 flex flex-col gap-2 sm:flex-row">
               <input readOnly value={address} aria-label="Inbox address" className={cn(input, "bg-card font-semibold sm:max-w-md")} />
               <button
@@ -67,18 +78,23 @@ function AiInbox({ s }: { s: AppState }) {
           </section>
 
           <section className={panel} aria-label="Recently filed">
-            <div className="border-b border-line px-5 py-3.5">
-              <h3 className="text-sm font-semibold">Recently filed (sample)</h3>
+            <div className="space-y-3 border-b border-line p-5">
+              <SectionTitle icon={Check} title="Recently filed (sample)" />
+              <Tabs label="Filed in" value={folder} onChange={setFolder} options={folders.map((f) => ({ id: f, label: f, icon: iconOf(f, Inbox), count: sampleMail.filter((m) => f === "All" || m.filed === f).length }))} />
+              <FilterBar label="Filter mail" shown={mail.length} total={sampleMail.length} onClear={q || folder !== "All" ? clear : undefined}>
+                <SearchBox label="Search mail" placeholder="Search by sender or subject" value={query} onChange={setQuery} />
+              </FilterBar>
             </div>
+            {mail.length ? null : <p className="px-5 py-6 text-sm text-muted">No mail matches.</p>}
             <ul className="divide-y divide-line px-5">
-              {sampleMail.map((m) => (
+              {mail.map((m) => (
                 <li key={m.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                  <span className="flex min-w-0 items-start gap-3">
-                    <Mail aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-gold-text" />
+                  <span className="flex min-w-0 items-center gap-3">
+                    <IconTile icon={iconOf(m.filed, Inbox)} size="md" />
                     <span className="min-w-0">
-                      <span className="block truncate text-sm font-semibold">{m.subject}</span>
+                      <span className="block truncate text-sm font-medium">{m.subject}</span>
                       <span className="text-xs text-muted">
-                        From {m.from} · {formatMoney(m.amount, country)}
+                        From {m.from}, {formatMoney(m.amount, country)}
                       </span>
                     </span>
                   </span>
@@ -90,7 +106,7 @@ function AiInbox({ s }: { s: AppState }) {
         </>
       ) : (
         <div className={cn(panel, "flex items-center gap-3 p-5 text-sm text-muted")}>
-          <Inbox aria-hidden="true" className="size-5 text-muted" /> Your inbox is off. Turn it on above to get your address.
+          <IconTile icon={Inbox} size="md" /> Your inbox is off. Turn it on above to get your address.
         </div>
       )}
     </div>
@@ -101,9 +117,25 @@ function AiInbox({ s }: { s: AppState }) {
 
 const GOALS = ["Grow my portfolio", "Steady rental income", "Buy my next home", "Pay off my loan sooner"] as const;
 const MATTERS = ["Good schools", "Transport", "Low vacancy", "Price growth", "Rental yield", "Low flood risk"] as const;
+const goalIcon: Record<string, LucideIcon> = { "Grow my portfolio": TrendingUp, "Steady rental income": Banknote, "Buy my next home": House, "Pay off my loan sooner": Target };
+const matterIcon: Record<string, LucideIcon> = { "Good schools": GraduationCap, Transport: TrainFront, "Low vacancy": KeyRound, "Price growth": TrendingUp, "Rental yield": Percent, "Low flood risk": Umbrella };
+const ANY_STATE = "All states";
+const ANY_PRICE = "Any price";
+const PRICES: Record<string, (n: number) => boolean> = { "Under $750k": (n) => n < 750_000, "$750k to $1.1m": (n) => n >= 750_000 && n <= 1_100_000, "Over $1.1m": (n) => n > 1_100_000 };
+const INVEST_SORTS = ["Best match", "Highest growth", "Highest yield", "Lowest price"] as const;
+
 export function InvestPage() {
   return <AppShell title="Invest" skeleton={<PageSkeleton />}>{() => <Invest />}</AppShell>;
 }
+
+const tagReasons: Record<string, string> = {
+  Transport: "Trains or trams close by, which tenants look for first.",
+  "Price growth": "Prices here have grown over the last 12 months.",
+  "Good schools": "Families look here first, and tend to stay longer.",
+  "Rental yield": "Rent is high compared with the price.",
+  "Low vacancy": "Few homes sit empty, so they rent quickly.",
+  "Low flood risk": "Less chance of flood damage and higher insurance.",
+};
 
 function Invest() {
   const [view, setView] = useState<"Explore" | "Watchlist">("Explore");
@@ -114,42 +146,66 @@ function Invest() {
 
   const score = (sb: (typeof sampleSuburbs)[number]) => sb.tags.filter((t) => matters.includes(t)).length;
   const ranked = [...sampleSuburbs].sort((a, b) => score(b) - score(a) || b.growth - a.growth);
-  const list = view === "Explore" ? ranked : ranked.filter((sb) => watch.includes(sb.name));
+  const [state, setState] = useState(ANY_STATE);
+  const [price, setPrice] = useState(ANY_PRICE);
+  const [sort, setSort] = useState<string>(INVEST_SORTS[0]);
+  const [query, setQuery] = useState("");
+  const [openName, setOpenName] = useState<string | null>(null);
+  const opened = sampleSuburbs.find((sb) => sb.name === openName);
+  const q = query.trim().toLowerCase();
+  const inView = view === "Explore" ? ranked : ranked.filter((sb) => watch.includes(sb.name));
+  const list = inView.filter((sb) => (state === ANY_STATE || sb.state === state) && (price === ANY_PRICE || PRICES[price](sb.median)) && (!q || sb.name.toLowerCase().includes(q)));
+  if (sort === "Highest growth") list.sort((a, b) => b.growth - a.growth);
+  if (sort === "Highest yield") list.sort((a, b) => b.yield - a.yield);
+  if (sort === "Lowest price") list.sort((a, b) => a.median - b.median);
+  const filtered = !!q || state !== ANY_STATE || price !== ANY_PRICE;
+  const clear = () => {
+    setState(ANY_STATE);
+    setPrice(ANY_PRICE);
+    setQuery("");
+  };
   const toggle = (arr: string[], v: string) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
   const chip = (active: boolean) =>
-    cn("h-9 rounded-[var(--radius)] border px-3.5 text-sm transition-colors", focusRing, active ? "border-transparent bg-peach text-ink" : "border-line bg-white text-body hover:border-rule");
+    cn("inline-flex h-10 items-center gap-2 rounded-[var(--radius)] border px-3.5 text-sm transition-colors sm:h-9 [&>svg]:size-4", focusRing, active ? "border-transparent bg-peach text-ink [&>svg]:text-gold-text" : "border-line bg-white text-body hover:border-rule [&>svg]:text-muted");
 
   return (
     <div className="space-y-6">
-      <div role="radiogroup" aria-label="Invest view" className="inline-flex gap-1 rounded-[var(--radius)] bg-white p-1">
-        {(["Explore", "Watchlist"] as const).map((v) => (
-          <button key={v} type="button" role="radio" aria-checked={view === v} onClick={() => setView(v)} className={cn("h-9 rounded-[var(--radius)] px-4 text-sm", focusRing, view === v ? "bg-peach font-semibold text-ink" : "text-body")}>
-            {v}
-            {v === "Watchlist" && watch.length ? <span className="ml-1.5 text-gold-text">{watch.length}</span> : null}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        label="Invest view"
+        value={view}
+        onChange={setView}
+        options={[
+          { id: "Explore", label: "Explore", icon: Compass, count: sampleSuburbs.length },
+          { id: "Watchlist", label: "Watchlist", icon: Star, count: watch.length },
+        ]}
+      />
 
       {view === "Explore" ? (
         <section className={cn(panel, "space-y-5 p-6")} aria-label="Your search">
           <div>
-            <h2 className="text-sm font-semibold">1. Your goal</h2>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {GOALS.map((g) => (
-                <button key={g} type="button" aria-pressed={goal === g} onClick={() => setGoal(goal === g ? null : g)} className={chip(goal === g)}>
-                  {g}
-                </button>
-              ))}
+            <h2 className="text-lg font-medium">1. Your goal</h2>
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              {GOALS.map((g) => {
+                const Icon = goalIcon[g];
+                return (
+                  <button key={g} type="button" aria-pressed={goal === g} onClick={() => setGoal(goal === g ? null : g)} className={chip(goal === g)}>
+                    <Icon aria-hidden="true" /> {g}
+                  </button>
+                );
+              })}
             </div>
           </div>
           <div>
-            <h2 className="text-sm font-semibold">2. What matters to you</h2>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {MATTERS.map((m) => (
-                <button key={m} type="button" aria-pressed={matters.includes(m)} onClick={() => setMatters(toggle(matters, m))} className={chip(matters.includes(m))}>
-                  {m}
-                </button>
-              ))}
+            <h2 className="text-lg font-medium">2. What matters to you</h2>
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              {MATTERS.map((m) => {
+                const Icon = matterIcon[m];
+                return (
+                  <button key={m} type="button" aria-pressed={matters.includes(m)} onClick={() => setMatters(toggle(matters, m))} className={chip(matters.includes(m))}>
+                    <Icon aria-hidden="true" /> {m}
+                  </button>
+                );
+              })}
             </div>
           </div>
           <p className="text-xs text-muted">3. Compare suburbs below: tick up to three. Suburbs that match more of what matters come first.</p>
@@ -158,12 +214,15 @@ function Invest() {
 
       {compare.length >= 2 ? (
         <section className={cn(panel, "overflow-x-auto p-5")} aria-label="Compare suburbs">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-sm font-semibold">Comparing {compare.length} suburbs</h2>
-            <button type="button" className="text-xs text-muted hover:text-ink" onClick={() => setCompare([])}>
-              Clear
-            </button>
-          </div>
+          <SectionTitle
+            icon={GitCompareArrows}
+            title={`Comparing ${compare.length} suburbs`}
+            right={
+              <button type="button" className={btnOutline("sm")} onClick={() => setCompare([])}>
+                <X aria-hidden="true" className="size-3.5" /> Clear
+              </button>
+            }
+          />
           <table className="mt-3 w-full min-w-[480px] text-left text-sm">
             <thead>
               <tr className="text-xs text-muted">
@@ -189,6 +248,15 @@ function Invest() {
         </section>
       ) : null}
 
+      {inView.length ? (
+        <FilterBar label="Filter suburbs" shown={list.length} total={inView.length} onClear={filtered ? clear : undefined}>
+          <SearchBox label="Search suburbs" placeholder="Search suburbs" value={query} onChange={setQuery} />
+          <FilterSelect label="State" icon={MapPin} value={state} any={ANY_STATE} options={[...new Set(sampleSuburbs.map((sb) => sb.state))]} onChange={setState} />
+          <FilterSelect label="Price" icon={Tag} value={price} any={ANY_PRICE} options={Object.keys(PRICES)} onChange={setPrice} />
+          <SortSelect value={sort} options={INVEST_SORTS} onChange={setSort} />
+        </FilterBar>
+      ) : null}
+
       {list.length ? (
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {list.map((sb) => {
@@ -198,8 +266,10 @@ function Invest() {
               <li key={sb.name} className={cn(panel, "flex flex-col p-5")}>
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <h3 className="font-display text-xl">{sb.name}</h3>
-                    <p className="text-xs text-muted">{sb.state}</p>
+                    <h3 className="text-xl font-medium">{sb.name}</h3>
+                    <p className="flex items-center gap-1 text-xs text-muted">
+                      <MapPin aria-hidden="true" className="size-3.5" /> {sb.state}
+                    </p>
                   </div>
                   <button
                     type="button"
@@ -211,45 +281,108 @@ function Invest() {
                     <Star aria-hidden="true" className={cn("size-5", watched ? "fill-gold text-gold" : "text-muted")} />
                   </button>
                 </div>
-                <dl className="mt-3 grid grid-cols-3 gap-2 text-sm">
+                <dl className="mt-4 grid grid-cols-3 gap-2 rounded-xl bg-card p-3 text-xs [&_dd]:mt-0.5 [&_dd]:text-sm [&_dt]:flex [&_dt]:items-center [&_dt]:gap-1 [&_dt]:text-muted">
                   <div>
-                    <dt className="text-body">Median</dt>
-                    <dd className="font-semibold tabular-nums">${Math.round(sb.median / 1000)}k</dd>
+                    <dt>
+                      <Tag aria-hidden="true" className="size-3.5" /> Median
+                    </dt>
+                    <dd className="font-medium tabular-nums">{sb.median >= 1_000_000 ? `$${(sb.median / 1_000_000).toFixed(2)}m` : `$${Math.round(sb.median / 1000)}k`}</dd>
                   </div>
                   <div>
-                    <dt className="text-body">Growth</dt>
-                    <dd className="font-semibold tabular-nums">+{sb.growth}%</dd>
+                    <dt>
+                      <TrendingUp aria-hidden="true" className="size-3.5" /> Growth
+                    </dt>
+                    <dd className="font-medium tabular-nums">+{sb.growth}%</dd>
                   </div>
                   <div>
-                    <dt className="text-body">Yield</dt>
-                    <dd className="font-semibold tabular-nums">{sb.yield}%</dd>
+                    <dt>
+                      <Percent aria-hidden="true" className="size-3.5" /> Yield
+                    </dt>
+                    <dd className="font-medium tabular-nums">{sb.yield}%</dd>
                   </div>
                 </dl>
                 <ul className="mt-3 flex flex-wrap gap-1.5">
                   {sb.tags.map((t) => (
                     <li key={t}>
-                      <Chip tone={matters.includes(t) ? "gold" : "neutral"}>{t}</Chip>
+                      <Badge tone={matters.includes(t) ? "gold" : "muted"} icon={matterIcon[t]}>
+                        {t}
+                      </Badge>
                     </li>
                   ))}
                 </ul>
-                <label className="mt-auto flex cursor-pointer items-center gap-2 pt-4 text-xs text-muted">
+                <button type="button" aria-haspopup="dialog" onClick={() => setOpenName(sb.name)} className={cn(moreLink, "mt-4 min-h-8 self-start")}>
+                  Why {sb.name}?
+                </button>
+                <label className="mt-auto flex cursor-pointer items-center gap-2 pt-2 text-xs text-muted">
                   <input
                     type="checkbox"
-                    className="size-4 accent-[#EE9F3A]"
+                    className="size-4 accent-gold"
                     checked={picked}
                     disabled={!picked && compare.length >= 3}
                     onChange={() => setCompare(toggle(compare, sb.name))}
                   />
-                  Compare
+                  <GitCompareArrows aria-hidden="true" className="size-3.5" /> Compare
                 </label>
               </li>
             );
           })}
         </ul>
+      ) : inView.length ? (
+        <div className={cn(panel, "px-5 py-10 text-center")}>
+          <p className="text-sm text-muted">No suburbs match these filters.</p>
+          <button type="button" className={cn(btnOutline("sm"), "mt-3")} onClick={clear}>
+            <RotateCcw aria-hidden="true" className="size-3.5" /> Clear filters
+          </button>
+        </div>
       ) : (
         <div className={cn(panel, "p-8 text-center text-sm text-muted")}>No suburbs on your watchlist yet. Tap the star on a suburb to keep it here.</div>
       )}
       <p className="text-xs text-muted">Demo figures for illustration only. This is not financial advice.</p>
+      {opened ? (
+        <Modal
+          icon={MapPin}
+          title={`${opened.name}, ${opened.state}`}
+          text={matters.length ? `Matches ${score(opened)} of the ${matters.length} things that matter to you` : "What stands out about this suburb"}
+          onClose={() => setOpenName(null)}
+          footer={
+            <button type="button" className={watch.includes(opened.name) ? btnOutline("md") : btnGold("md")} onClick={() => setWatch(toggle(watch, opened.name))}>
+              <Star aria-hidden="true" className={cn("size-4", watch.includes(opened.name) && "fill-gold text-gold")} /> {watch.includes(opened.name) ? "On your watchlist" : "Add to watchlist"}
+            </button>
+          }
+        >
+          <dl className="grid grid-cols-3 gap-3 rounded-xl bg-card p-4 text-xs [&_dd]:mt-0.5 [&_dd]:font-display [&_dd]:text-lg [&_dt]:text-muted">
+            <div>
+              <dt>Median price</dt>
+              <dd>{formatMoney(opened.median, "AU")}</dd>
+            </div>
+            <div>
+              <dt>12-month growth</dt>
+              <dd>+{opened.growth}%</dd>
+            </div>
+            <div>
+              <dt>Rental yield</dt>
+              <dd>{opened.yield}%</dd>
+            </div>
+          </dl>
+          <ul className="mt-5 space-y-4">
+            {opened.tags.map((t) => (
+              <li key={t} className="flex gap-3">
+                <IconTile icon={matterIcon[t]} />
+                <div>
+                  <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
+                    {t} {matters.includes(t) ? <Badge tone="gold">Matters to you</Badge> : null}
+                  </p>
+                  <p className="mt-0.5 text-sm text-muted">{tagReasons[t]}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-5 text-sm">
+            At this price and yield, rent would be about <strong className="font-medium">{formatMoney(Math.round((opened.median * opened.yield) / 5200), "AU")} a week</strong>.
+          </p>
+          <p className="mt-3 text-xs text-muted">Demo figures, not financial advice.</p>
+        </Modal>
+      ) : null}
     </div>
   );
 }

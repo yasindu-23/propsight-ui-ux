@@ -6,7 +6,7 @@ import Image from "next/image";
 import brandLogo from "../../../../public/brand/propsights-logo.png";
 import { ArrowRight, Check, CloudSun, FileSearch, House, Landmark, LineChart, MapPinned, Newspaper, PenLine, RotateCcw, ShieldCheck, Sparkles } from "lucide-react";
 import { intentions, sampleReport, topics } from "@/content/onboarding";
-import { firstName, type AppState } from "@/lib/app-store";
+import { firstName, type AppState, type Property } from "@/lib/app-store";
 import { btnGold, btnOutline, cn } from "@/lib/ui";
 import { BuiltFromYou, NextMoves, PersonalSummary, personalFigures, ReportEnding, tidy, YouVsSuburb } from "./report-personal";
 import { SOURCE_STAGGER, SuburbScan3D } from "./suburb-scan-3d";
@@ -132,6 +132,13 @@ export function AiReportScreen({ s, onClose }: { s: AppState; onClose: () => voi
     </div>,
     document.body,
   );
+}
+
+/** The same animation on its own, for making a new report later on (Area Intelligence). Calls `onDone` when it ends. */
+export function ReportAnimation({ s, p, onDone }: { s: AppState; p: Property; onDone: () => void }) {
+  const suburb = titleCase(p.suburb);
+  const home = [p.beds ? `${p.beds} bed` : "", (p.type || "home").toLowerCase()].filter(Boolean).join(" ");
+  return <Analysis suburb={suburb} home={home} sales={seeded(suburb, 18, 46)} role={intentions.find((i) => i.id === s.intention)?.title} onDone={onDone} />;
 }
 
 /* ---------- The analysis: 3D scan, and in plain words what Propsights AI is doing for you ---------- */

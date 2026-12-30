@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CalendarCheck, Check, Coins, Copy, FileText, House, Mail, Receipt } from "lucide-react";
+import { CalendarCheck, CalendarDays, Calculator, Check, Coins, Copy, FileText, HardDrive, House, LayoutGrid, Link2, Mail, Plug, Receipt, RotateCcw, Unplug, type LucideIcon } from "lucide-react";
 import { BrandMark } from "@/components/app/brand-marks";
 import { integrations } from "@/content/onboarding";
 import { update, type AppState } from "@/lib/app-store";
 import { btnOutline, cn, focusRing, panel } from "@/lib/ui";
 import { AppShell } from "../app-shell";
+import { FilterBar, FilterSelect, IconTile, SearchBox, SectionTitle, Tabs } from "../kit";
 import { PageSkeleton } from "../skeletons";
 
 export function Integrations() {
@@ -23,6 +24,10 @@ const groups = [
   { kind: "Calendar", title: "Calendar", text: "Renewals and tasks show up in your calendar." },
   { kind: "Storage", title: "Storage", text: "A copy of every document is kept in your cloud drive." },
 ] as const;
+
+const groupIcon: Record<string, LucideIcon> = { Email: Mail, Accounting: Calculator, Calendar: CalendarDays, Storage: HardDrive };
+type Kind = "all" | (typeof groups)[number]["kind"];
+const ANY_STATE = "Any status";
 
 const doesText: Record<string, string> = {
   Email: "Files your receipts",
@@ -67,20 +72,33 @@ function IntegrationsBody({ s }: { s: AppState }) {
   }
 
   const connected = integrations.filter((i) => s.connected.includes(i.id));
+  const [kind, setKind] = useState<Kind>("all");
+  const [state, setState] = useState(ANY_STATE);
+  const [query, setQuery] = useState("");
+  const q = query.trim().toLowerCase();
+  const shown = integrations.filter((i) => (kind === "all" || i.kind === kind) && (state === ANY_STATE || s.connected.includes(i.id) === (state === "Connected")) && (!q || `${i.id} ${i.kind}`.toLowerCase().includes(q)));
+  const filtered = !!q || state !== ANY_STATE || kind !== "all";
+  const clear = () => {
+    setKind("all");
+    setState(ANY_STATE);
+    setQuery("");
+  };
 
   return (
     <div className="space-y-6">
       <p className="text-xs text-muted">Demo: no real account is linked.</p>
 
-      <section aria-labelledby="yours-h" className={cn(panel, "p-5")}>
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="yours-h" className="font-display text-xl">
-            Your connections
-          </h2>
-          <p className="text-xs text-muted">
-            {connected.length} of {integrations.length} connected
-          </p>
-        </div>
+      <section aria-labelledby="yours-h" className={cn(panel, "p-5 sm:p-6")}>
+        <SectionTitle
+          icon={Link2}
+          id="yours-h"
+          title="Your connections"
+          right={
+            <p className="text-xs text-muted">
+              {connected.length} of {integrations.length} connected
+            </p>
+          }
+        />
         {connected.length ? (
           <ul className="mt-4 divide-y divide-line">
             {connected.map((i) => (
@@ -96,7 +114,7 @@ function IntegrationsBody({ s }: { s: AppState }) {
                   <Check aria-hidden="true" className="size-4" strokeWidth={3} /> Connected
                 </span>
                 <button type="button" className={cn(btnOutline("sm"), "h-9")} onClick={() => disconnect(i.id)}>
-                  Disconnect<span className="sr-only"> {i.id}</span>
+                  <Unplug aria-hidden="true" className="size-3.5" /> Disconnect<span className="sr-only"> {i.id}</span>
                 </button>
               </li>
             ))}
@@ -106,14 +124,41 @@ function IntegrationsBody({ s }: { s: AppState }) {
         )}
       </section>
 
+      <div className="space-y-3">
+        <Tabs
+          label="Kind of app"
+          value={kind}
+          onChange={setKind}
+          options={[{ id: "all" as Kind, label: "All", icon: LayoutGrid, count: integrations.length }, ...groups.map((g) => ({ id: g.kind as Kind, label: g.title, icon: groupIcon[g.kind], count: integrations.filter((i) => i.kind === g.kind).length }))]}
+        />
+        <FilterBar label="Filter apps" shown={shown.length} total={integrations.length} onClear={filtered ? clear : undefined}>
+          <SearchBox label="Search apps" placeholder="Search apps" value={query} onChange={setQuery} />
+          <FilterSelect label="Status" icon={Link2} value={state} any={ANY_STATE} options={["Connected", "Not connected"]} onChange={setState} />
+        </FilterBar>
+      </div>
+      {shown.length ? null : (
+        <div className={cn(panel, "px-5 py-10 text-center")}>
+          <p className="text-sm text-muted">No apps match these filters.</p>
+          <button type="button" className={cn(btnOutline("sm"), "mt-3")} onClick={clear}>
+            <RotateCcw aria-hidden="true" className="size-3.5" /> Clear filters
+          </button>
+        </div>
+      )}
+
       {groups.map((g) => {
-        const apps = integrations.filter((i) => i.kind === g.kind);
+        const apps = shown.filter((i) => i.kind === g.kind);
+        if (!apps.length) return null;
         return (
           <section key={g.kind} aria-labelledby={`kind-${g.kind}`}>
-            <h2 id={`kind-${g.kind}`} className="font-display text-xl">
-              {g.title}
-            </h2>
-            <p className="mt-1 text-sm text-muted">{g.text}</p>
+            <div className="flex items-center gap-3">
+              <IconTile icon={groupIcon[g.kind]} />
+              <div>
+                <h2 id={`kind-${g.kind}`} className="text-lg font-medium leading-tight">
+                  {g.title}
+                </h2>
+                <p className="text-[13px] text-muted">{g.text}</p>
+              </div>
+            </div>
             <ul className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
               {apps.map((i) => {
                 const on = s.connected.includes(i.id);
@@ -123,7 +168,7 @@ function IntegrationsBody({ s }: { s: AppState }) {
                   <li
                     key={i.id}
                     className={cn(
-                      "flex flex-col gap-3 rounded-[var(--radius)] border p-3 transition-colors duration-300",
+                      "flex flex-col gap-3 rounded-2xl border p-4 transition-colors duration-300",
                       on ? "border-transparent bg-peach" : "border-line bg-white",
                       justNow && "ps-conn-done",
                     )}
@@ -145,10 +190,10 @@ function IntegrationsBody({ s }: { s: AppState }) {
                           </span>
                           <button
                             type="button"
-                            className={cn("text-xs text-muted underline-offset-4 hover:text-ink hover:underline", focusRing)}
+                            className={cn("inline-flex items-center gap-1 text-xs text-muted underline-offset-4 hover:text-ink hover:underline", focusRing)}
                             onClick={() => disconnect(i.id)}
                           >
-                            Disconnect<span className="sr-only"> {i.id}</span>
+                            <Unplug aria-hidden="true" className="size-3.5" /> Disconnect<span className="sr-only"> {i.id}</span>
                           </button>
                         </>
                       ) : busy ? (
@@ -170,7 +215,7 @@ function IntegrationsBody({ s }: { s: AppState }) {
                         </div>
                       ) : (
                         <button type="button" className={cn(btnOutline("sm"), "h-9 px-3")} disabled={pending !== null} onClick={() => connect(i.id)}>
-                          Connect<span className="sr-only"> {i.id}</span>
+                          <Plug aria-hidden="true" className="size-3.5" /> Connect<span className="sr-only"> {i.id}</span>
                         </button>
                       )}
                     </div>
@@ -209,13 +254,11 @@ function ForwardReceipts({ s }: { s: AppState }) {
   }
 
   return (
-    <section aria-labelledby="fwd-h" className={cn(panel, "p-5")}>
-      <div className="flex items-start gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-[var(--radius)] bg-card text-ink">
-          <Mail aria-hidden="true" className="size-5" />
-        </span>
+    <section aria-labelledby="fwd-h" className={cn(panel, "p-5 sm:p-6")}>
+      <div className="flex items-start gap-3.5">
+        <IconTile icon={Mail} size="md" />
         <div className="min-w-0">
-          <h2 id="fwd-h" className="font-display text-xl">
+          <h2 id="fwd-h" className="text-lg font-medium">
             Forward receipts by email
           </h2>
           <p className="mt-1 max-w-[65ch] text-sm text-muted">

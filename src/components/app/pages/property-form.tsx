@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Check, X } from "lucide-react";
 import { SelectField, Stepper, TextField } from "@/components/app/controls";
 import { propertyTypes, regions } from "@/content/onboarding";
 import type { Country, Property } from "@/lib/app-store";
@@ -91,10 +92,10 @@ export function PropertyForm({
 
       <div className="flex flex-wrap gap-2 pt-1">
         <button type="submit" className={btnGold("md")}>
-          {submitLabel}
+          <Check aria-hidden="true" className="size-4" /> {submitLabel}
         </button>
         <button type="button" className={btnOutline("md")} onClick={onCancel}>
-          Cancel
+          <X aria-hidden="true" className="size-4" /> Cancel
         </button>
       </div>
     </form>

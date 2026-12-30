@@ -1,4 +1,4 @@
-import { MAIN_PROPERTY, formatDate, type AppState } from "./app-store";
+import { MAIN_PROPERTY, activeRecords, formatDate, type AppState } from "./app-store";
 
 export type Attention = { id: string; kind: "Task" | "Repair" | "Safety check"; title: string; meta: string; date: string; taskId?: string; propertyId: string };
 
@@ -8,7 +8,8 @@ const pid = (x: { propertyId?: string }) => x.propertyId ?? MAIN_PROPERTY;
 const RENEW_DAYS = 60;
 
 /** Everything waiting on the user: open repairs, open tasks and safety checks that renew soon (or are overdue). */
-export function attentionItems(s: AppState): Attention[] {
+export function attentionItems(state: AppState): Attention[] {
+  const s = activeRecords(state);
   const soon = new Date(Date.now() + RENEW_DAYS * 86_400_000).toISOString().slice(0, 10);
   const items: Attention[] = [
     ...s.issues.map((i) => ({ id: i.id, kind: "Repair" as const, title: i.title, meta: i.date ? `Booked for ${formatDate(i.date)}` : "Open repair", date: i.date ?? "", propertyId: pid(i) })),

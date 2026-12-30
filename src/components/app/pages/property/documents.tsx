@@ -1,30 +1,38 @@
 "use client";
 
 import { useState } from "react";
-import { FileText, LayoutGrid, List, Search, Upload } from "lucide-react";
-import { SelectField, TextField } from "@/components/app/controls";
+import { FileText, Folder, LayoutGrid, List, Lock, Upload } from "lucide-react";
+import { SelectField, Switch, TextField } from "@/components/app/controls";
 import { documentKinds, guessKind } from "@/content/onboarding";
-import { ofProperty, uid, update, type DocItem } from "@/lib/app-store";
-import { btnGold, cn, input, label as labelCls } from "@/lib/ui";
-import { Badge, SectionTitle, Tabs, ViewToggle, card } from "../../kit";
+import { ofProperty, uid, update, type AppState, type DocItem } from "@/lib/app-store";
+import { iconOf } from "@/lib/icons";
+import { btnGold, btnOutline, cn, focusRing, label as labelCls } from "@/lib/ui";
+import { Badge, FilterBar, IconTile, Modal, SearchBox, SectionTitle, SortSelect, Tabs, ViewToggle, card, inset } from "../../kit";
 import { ConfirmDelete, FormButtons, RowActions, formPanel, useRowState, type SectionProps } from "./shared";
 
 const TABS = ["All", "Legal", "Insurance", "Rates", "Invoices", "Other"] as const;
 type Tab = (typeof TABS)[number];
 const tabOf = (kind: string): Tab =>
   kind === "Lease" || kind === "Strata" ? "Legal" : kind === "Insurance" ? "Insurance" : kind === "Rates notice" ? "Rates" : kind === "Receipt or invoice" ? "Invoices" : "Other";
-const sizeOf = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1000))} KB`);
+const SORTS = ["Order added", "Name A to Z", "Type", "Largest first"] as const;
+export const sizeOf = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1000))} KB`);
 
 /** Opens on All, so a file is never hidden behind a tab (staging put the lease under "Other"). */
 export function Documents({ s, pid }: SectionProps) {
   const [tab, setTab] = useState<Tab>("All");
   const [query, setQuery] = useState("");
   const [layout, setLayout] = useState<"list" | "grid">("list");
+  const [sort, setSort] = useState<string>(SORTS[0]);
   const [adding, setAdding] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
   const row = useRowState();
   const docs = ofProperty(s.documents, pid);
+  const opened = docs.find((d) => d.id === openId);
   const q = query.trim().toLowerCase();
   const shown = docs.filter((d) => (tab === "All" || tabOf(d.kind) === tab) && (!q || `${d.name} ${d.kind}`.toLowerCase().includes(q)));
+  if (sort === "Name A to Z") shown.sort((a, b) => a.name.localeCompare(b.name));
+  if (sort === "Type") shown.sort((a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name));
+  if (sort === "Largest first") shown.sort((a, b) => b.size - a.size);
 
   return (
     <section aria-label="Documents" className={cn(card, "space-y-4")}>
@@ -50,20 +58,29 @@ export function Documents({ s, pid }: SectionProps) {
         />
       ) : null}
 
-      <Tabs label="Document type" value={tab} onChange={setTab} options={TABS.map((t) => ({ id: t, label: t, count: t === "All" ? docs.length : docs.filter((d) => tabOf(d.kind) === t).length }))} />
-      <div className="flex items-center gap-2">
-        <label className="relative flex-1">
-          <span className="sr-only">Search documents</span>
-          <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted" />
-          <input type="search" className={cn(input, "pl-9")} placeholder="Search documents" value={query} onChange={(e) => setQuery(e.target.value)} />
-        </label>
+      <Tabs label="Document type" value={tab} onChange={setTab} options={TABS.map((t) => ({ id: t, label: t, icon: iconOf(t, Folder), count: t === "All" ? docs.length : docs.filter((d) => tabOf(d.kind) === t).length }))} />
+      <FilterBar
+        label="Filter documents"
+        shown={shown.length}
+        total={docs.length}
+        onClear={
+          q || tab !== "All"
+            ? () => {
+                setQuery("");
+                setTab("All");
+              }
+            : undefined
+        }
+      >
+        <SearchBox label="Search documents" placeholder="Search documents" value={query} onChange={setQuery} />
+        <SortSelect value={sort} options={SORTS} onChange={setSort} />
         <ViewToggle value={layout} onChange={setLayout} options={[{ id: "grid", label: "Show as cards", icon: LayoutGrid }, { id: "list", label: "Show as list", icon: List }]} />
-      </div>
+      </FilterBar>
 
       {shown.length ? (
         <ul className={cn("grid grid-cols-1 gap-2.5", layout === "grid" && "gap-3 sm:grid-cols-2 xl:grid-cols-3")}>
           {shown.map((d) => (
-            <li key={d.id} className={cn("rounded-xl border border-line bg-card px-4 py-3", row.editing === d.id && "sm:col-span-full")}>
+            <li key={d.id} className={cn(inset, "px-4 py-3", row.editing === d.id && "sm:col-span-full")}>
               {row.editing === d.id ? (
                 <EditDoc
                   d={d}
@@ -77,15 +94,13 @@ export function Documents({ s, pid }: SectionProps) {
                 <ConfirmDelete what="document" onNo={() => row.del(null)} onYes={() => update((st) => ({ documents: st.documents.filter((x) => x.id !== d.id) }))} />
               ) : (
                 <div className="flex items-center gap-3">
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-peach text-gold-text">
-                    <FileText aria-hidden="true" className="size-4" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium" title={d.name}>
+                  <IconTile icon={iconOf(d.kind)} size="md" />
+                  <button type="button" aria-haspopup="dialog" onClick={() => setOpenId(d.id)} className={cn("group min-w-0 flex-1 rounded-sm text-left", focusRing)}>
+                    <span className="block truncate text-sm font-medium group-hover:underline" title={d.name}>
                       {d.name}
                     </span>
-                    <span className="block text-xs text-muted">{layout === "grid" ? `${d.kind} · ${sizeOf(d.size)}` : sizeOf(d.size)}</span>
-                  </span>
+                    <span className="block text-xs text-muted">{[layout === "grid" ? d.kind : "", sizeOf(d.size), d.sharedWith?.length ? `shared with ${d.sharedWith.length}` : ""].filter(Boolean).join(", ")}</span>
+                  </button>
                   {layout === "list" ? (
                     <span className="max-sm:hidden">
                       <Badge>{d.kind}</Badge>
@@ -98,9 +113,63 @@ export function Documents({ s, pid }: SectionProps) {
           ))}
         </ul>
       ) : (
-        <p className="rounded-xl border border-dashed border-rule px-4 py-8 text-center text-xs text-muted">{q ? "No documents match." : tab === "All" ? "No documents yet. Add your lease, insurance or rates notice." : `No ${tab.toLowerCase()} documents yet.`}</p>
+        <p className="rounded-xl border border-dashed border-rule px-4 py-8 text-center text-sm text-muted">{q ? "No documents match." : tab === "All" ? "No documents yet. Add your lease, insurance or rates notice." : `No ${tab.toLowerCase()} documents yet.`}</p>
       )}
+      {opened ? <DocPopup s={s} d={opened} pid={pid} onClose={() => setOpenId(null)} /> : null}
     </section>
+  );
+}
+
+/** One document: what it is, whose it is, and who may read it. */
+function DocPopup({ s, d, pid, onClose }: { s: AppState; d: DocItem; pid: string; onClose: () => void }) {
+  const shared = d.sharedWith ?? [];
+  const people = [...(s.accountant.invited ? [{ name: s.accountant.name || s.accountant.email, email: s.accountant.email, role: "Accountant" }] : []), ...ofProperty(s.team, pid)];
+  const tenant = s.tenants.find((t) => t.id === d.tenantId)?.name;
+  const facts = [
+    ["Type", d.kind],
+    ["Size", sizeOf(d.size)],
+    ...(tenant ? [["Tenant", tenant]] : []),
+  ];
+  return (
+    <Modal
+      icon={iconOf(d.kind)}
+      title={d.name}
+      onClose={onClose}
+      footer={
+        <button type="button" className={btnOutline("md")} onClick={onClose}>
+          Close
+        </button>
+      }
+    >
+      <dl className={cn(inset, "grid grid-cols-2 gap-4 p-4 text-sm")}>
+        {facts.map(([k, v]) => (
+          <div key={k}>
+            <dt className="text-xs text-muted">{k}</dt>
+            <dd className="mt-0.5 font-medium">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <h3 className="mt-6 text-lg font-medium">Who can read it</h3>
+      {people.length ? (
+        <ul className="mt-2 divide-y divide-line">
+          {people.map((p) => (
+            <li key={p.email} className="py-3">
+              <Switch
+                label={p.name}
+                text={p.role}
+                checked={shared.includes(p.email)}
+                onChange={(on) => update((st) => ({ documents: st.documents.map((x) => (x.id === d.id ? { ...x, sample: false, sharedWith: on ? [...shared, p.email] : shared.filter((e) => e !== p.email) } : x)) }))}
+              />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-2 flex items-center gap-2 text-sm text-muted">
+          <Lock aria-hidden="true" className="size-4 shrink-0" /> Only you. Invite someone from Team to share it.
+        </p>
+      )}
+      <p className="mt-4 text-xs text-muted">Demo: the file itself isn&apos;t stored, so it can&apos;t be opened here.</p>
+    </Modal>
   );
 }
 

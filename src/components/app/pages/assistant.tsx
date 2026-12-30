@@ -8,6 +8,8 @@ import { firstName, type AppState } from "@/lib/app-store";
 import { makeTurn, promptsFor, reduceMotion, tokens, useStreamedAnswer, type Msg } from "@/lib/assistant";
 import { btnGold, btnOutline, cn, focusRing, textarea } from "@/lib/ui";
 import { AppShell } from "../app-shell";
+import { HomeArt } from "../home-art";
+import { IconTile } from "../kit";
 import { tidy } from "../steps/report-personal";
 import { PageSkeleton } from "../skeletons";
 
@@ -43,6 +45,7 @@ function AssistantBody({ s }: { s: AppState }) {
 
   // Keep the newest message in view.
   useEffect(() => {
+    if (!msgs.length) return; // an empty chat stays at the top, on the greeting
     endRef.current?.scrollIntoView({ block: "end", behavior: reduceMotion() ? "auto" : "smooth" });
   }, [msgs.length, live?.phase, live?.shown]);
 
@@ -71,11 +74,9 @@ function AssistantBody({ s }: { s: AppState }) {
   return (
     <section aria-labelledby="ai-h" className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-line bg-white">
       <div className="flex items-center gap-3 border-b border-line px-4 py-3 sm:px-5">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-peach text-gold-text">
-          <Bot aria-hidden="true" className="size-5" />
-        </span>
+        <IconTile icon={Bot} size="md" />
         <div className="min-w-0 flex-1">
-          <h2 id="ai-h" className="flex items-center gap-2 text-sm font-semibold">
+          <h2 id="ai-h" className="flex items-center gap-2 text-lg font-medium leading-tight">
             Ask in your own words <Chip>Demo</Chip>
           </h2>
           <p className="truncate text-xs text-muted">Answers come from your own records on this device.</p>
@@ -90,7 +91,8 @@ function AssistantBody({ s }: { s: AppState }) {
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-6">
         {msgs.length === 0 ? (
           <div className="mx-auto max-w-2xl text-center">
-            <p className="font-display text-[clamp(1.5rem,3vw,2rem)] font-semibold leading-tight">Hi {tidy(firstName(s))}, what would you like to know?</p>
+            <HomeArt className="mx-auto mb-4 h-28 w-auto [@media(max-height:800px)]:hidden" />
+            <p className="font-display text-[clamp(1.5rem,3vw,2.25rem)] leading-tight">Hi {tidy(firstName(s))}, what would you like to know?</p>
             <p className="mt-2 text-sm text-muted">Ask about your property in your own words, or pick a question below.</p>
             <ul className="mt-6 grid gap-2.5 text-left sm:grid-cols-2">
               {prompts.map(({ icon: Icon, text }) => (
@@ -98,11 +100,9 @@ function AssistantBody({ s }: { s: AppState }) {
                   <button
                     type="button"
                     onClick={() => ask(text)}
-                    className={cn("ps-press flex w-full items-center gap-3 rounded-[var(--radius)] border border-line bg-white px-4 py-3 text-left text-sm text-ink hover:border-rule", focusRing)}
+                    className={cn("ps-press flex w-full items-center gap-3 rounded-[var(--radius)] border border-line bg-white px-4 py-3 text-left text-sm text-ink hover:border-gold", focusRing)}
                   >
-                    <span className="flex size-9 shrink-0 items-center justify-center rounded-[var(--radius)] bg-card text-gold-text">
-                      <Icon aria-hidden="true" className="size-4" />
-                    </span>
+                    <IconTile icon={Icon} />
                     {text}
                   </button>
                 </li>
@@ -115,7 +115,7 @@ function AssistantBody({ s }: { s: AppState }) {
               if (m.role === "user") {
                 return (
                   <li key={m.id} className="flex justify-end">
-                    <p className="max-w-[85%] whitespace-pre-line rounded-[var(--radius)] bg-ink px-4 py-2.5 text-sm leading-relaxed text-white">
+                    <p className="max-w-[85%] whitespace-pre-line rounded-2xl rounded-br-md bg-gold px-4 py-2.5 text-sm leading-relaxed text-ink">
                       <span className="sr-only">You: </span>
                       {m.text}
                     </p>
@@ -142,7 +142,7 @@ function AssistantBody({ s }: { s: AppState }) {
                         Checking your records…
                       </p>
                     ) : (
-                      <div className="rounded-[var(--radius)] bg-card px-4 py-3">
+                      <div className="rounded-2xl rounded-tl-md bg-card px-4 py-3">
                         <p className="whitespace-pre-line text-sm leading-relaxed text-ink">{shown}</p>
                         {!isLive && m.sources?.length ? (
                           <p className="mt-3 flex flex-wrap items-center gap-1.5 text-xs text-muted">
@@ -180,7 +180,7 @@ function AssistantBody({ s }: { s: AppState }) {
             ref={inputRef}
             rows={1}
             maxLength={500}
-            className={cn(textarea, "max-h-36 min-h-11 flex-1 resize-none py-2.5")}
+            className={cn(textarea, "max-h-36 !min-h-11 flex-1 resize-none py-2.5")}
             placeholder={s.property ? `Ask about ${tidy(s.property.street)}…` : "Ask about your property…"}
             value={q}
             onChange={(e) => setQ(e.target.value)}
